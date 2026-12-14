@@ -110,50 +110,80 @@ public class Interpreter
 
     private void MM_Statment()
     {
-        TokenType keyword = f_LastToken.Type;
+        Token keyword = f_LastToken;
         MM_GetNextToken();
-        switch (keyword)
+        switch (keyword.Type)
         {
-            case TokenType.Print: MM_Print(); break;
-            case TokenType.Input: MM_Input(); break;
-            case TokenType.Goto: MM_Goto(); break;
-            case TokenType.If: MM_If(); break;
-            case TokenType.Else: MM_Else(); break;
-            case TokenType.EndIf: break;
-            case TokenType.For: MM_For(); break;
-            case TokenType.Next: MM_Next(); break;
-            case TokenType.Let: MM_Let(); break;
-            case TokenType.End: MM_End(); break;
-            case TokenType.Assert: MM_Assert(); break;
+            case TokenType.Assert:
+                MM_Cmd_Assert(keyword);
+                break;
+            case TokenType.Print:
+                MM_Cmd_Print(keyword);
+                break;
+            case TokenType.Input:
+                MM_Cmd_Input(keyword);
+                break;
+            case TokenType.Goto:
+                MM_St_Goto(keyword);
+                break;
+            case TokenType.If:
+                MM_St_If(keyword);
+                break;
+            case TokenType.Else:
+                MM_St_Else(keyword);
+                break;
+            case TokenType.EndIf:
+                break;
+            case TokenType.For:
+                MM_St_For(keyword);
+                break;
+            case TokenType.Next:
+                MM_St_Next(keyword);
+                break;
+            case TokenType.Let:
+                MM_St_Let(keyword);
+                break;
+            case TokenType.End:
+                MM_St_End(keyword);
+                break;
             case TokenType.Identifier:
-                if (f_LastToken.Type == TokenType.Equal) MM_Let();
-                else if (f_LastToken.Type == TokenType.Colon) MM_Label();
+                if (f_LastToken.Type == TokenType.Equal)
+                    MM_St_Let(keyword);
+                else if (f_LastToken.Type == TokenType.Colon)
+                    MM_St_Label(keyword);
                 else goto default;
                 break;
             case TokenType.EOF:
                 f_Exit = true;
                 break;
             default:
-                throw new BasicException("Expect keyword got " + keyword.ToString());
+                throw new BasicException($"Expect keyword got {keyword.Type}", keyword.Location);
         }
         if (f_LastToken.Type == TokenType.Colon)
         {
-            // we can execute more statments in single line if we use ";"
+            // we can execute more statments in single line if we use ":"
             MM_GetNextToken();
             MM_Statment();
         }
     }
 
-    private void MM_Print()
+    private void MM_Cmd_Assert(Token keyword)
+    {
+        bool success = MM_Expr().BinOp(new Value(0), TokenType.Equal).Real != 1;
+        if (success) return;
+        throw new BasicException("Assertion fault.", keyword.Location);
+    }
+
+    private void MM_Cmd_Print(Token keyword)
     {
         bool newline = true;
-        while (!f_LastToken.IsEOL())
+        while (!f_LastToken.IsEOLOrColon())
         {
             // Is this a semicolon
             if (f_LastToken.Type == TokenType.Semicolon)
             {
                 MM_GetNextToken();
-                if (f_LastToken.IsEOL())
+                if (f_LastToken.IsEOLOrColon())
                 {
                     newline = false;
                     break;
@@ -175,7 +205,7 @@ public class Interpreter
             f_OutStream.WriteLine();
     }
 
-    private void MM_Input()
+    private void MM_Cmd_Input(Token keyword)
     {
         while (true)
         {
@@ -196,7 +226,7 @@ public class Interpreter
         }
     }
 
-    private void MM_Goto()
+    private void MM_St_Goto(Token keyword)
     {
         MM_Match(TokenType.Identifier);
         var name = f_Lex.Identifier;
@@ -222,7 +252,7 @@ public class Interpreter
         f_LastToken = new(TokenType.NewLine, default, "");
     }
 
-    private void MM_If()
+    private void MM_St_If(Token keyword)
     {
         // check if argument is equal to 0
         bool result = (MM_Expr().BinOp(new Value(0), TokenType.Equal).Real == 1);
@@ -262,7 +292,7 @@ public class Interpreter
         }
     }
 
-    private void MM_Else()
+    private void MM_St_Else(Token keyword)
     {
         // skip to matching endif
         int i = f_Ifcounter;
@@ -285,7 +315,7 @@ public class Interpreter
         }
     }
 
-    private void MM_Label()
+    private void MM_St_Label(Token keyword)
     {
         string name = f_Lex.Identifier;
         if (!f_Labels.ContainsKey(name)) f_Labels.Add(name, f_Lex.TokenMarker);
@@ -294,12 +324,12 @@ public class Interpreter
         MM_Match(TokenType.NewLine);
     }
 
-    private void MM_End()
+    private void MM_St_End(Token keyword)
     {
         f_Exit = true;
     }
 
-    private void MM_Let()
+    private void MM_St_Let(Token keyword)
     {
         if (f_LastToken.Type != TokenType.Equal)
         {
@@ -315,7 +345,7 @@ public class Interpreter
         f_Variables.Set(id, MM_Expr());
     }
 
-    private void MM_For()
+    private void MM_St_For(Token keyword)
     {
         MM_Match(TokenType.Identifier);
         string var = f_Lex.Identifier;
@@ -358,24 +388,17 @@ public class Interpreter
         }
     }
 
-    private void MM_Next()
+    private void MM_St_Next(Token keyword)
     {
         // jump to begining of the "for" loop
         MM_Match(TokenType.Identifier);
         string var = f_Lex.Identifier;
         f_Variables.Set(var, f_Variables.Get(var).BinOp(new Value(1), TokenType.Plus));
-        f_Lex.GoTo(new Marker(f_Loops[var].Pointer - 1, f_Loops[var].Line, f_Loops[var].Column - 1));
+        f_Lex.GoTo(new Marker(
+            f_Loops[var].Pointer - 1, 
+            new(f_Loops[var].Curr.Line, f_Loops[var].Curr.Column - 1),
+            new(f_Loops[var].Curr.Line, f_Loops[var].Curr.Column)));
         f_LastToken = new(TokenType.NewLine, default, "");
-    }
-
-    private void MM_Assert()
-    {
-        bool result = (MM_Expr().BinOp(new Value(0), TokenType.Equal).Real == 1);
-
-        if (result)
-        {
-            throw new BasicException("Assertion fault"); // if out assert evaluate to false, throw error with souce code line
-        }
     }
 
     private Value MM_Expr(int min = 0)

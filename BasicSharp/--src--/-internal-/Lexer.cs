@@ -16,7 +16,7 @@ internal class Lexer
     {
         f_NewLineChar = MM_DetermineNLChar(input);
         f_Source = input;
-        f_SourceMarker = new Marker(-1, 1, 1);
+        f_SourceMarker = new Marker(-1, new(1, 1), new(0, 0));
         MM_GetChar();
     }
 
@@ -135,18 +135,17 @@ internal class Lexer
 
     private char MM_GetChar()
     {
-        f_SourceMarker.Column++;
-        f_SourceMarker.Pointer++;
+        f_SourceMarker.Prev = f_SourceMarker.Curr;
+        
+        f_SourceMarker.Curr = new(f_SourceMarker.Curr.Line, f_SourceMarker.Curr.Column + 1);
+        ++f_SourceMarker.Pointer;
 
         if (f_SourceMarker.Pointer >= f_Source.Length)
             return f_LastChar = (char)0;
 
         f_LastChar = f_Source[f_SourceMarker.Pointer];
         if (f_LastChar == f_NewLineChar)
-        {
-            f_SourceMarker.Column = 1;
-            f_SourceMarker.Line++;
-        }
+            f_SourceMarker.Curr = new(f_SourceMarker.Curr.Line + 1, 1);
         return f_LastChar;
     }
 
@@ -155,7 +154,7 @@ internal class Lexer
         StringBuilder sb = new();
         while (true)
         {
-            var refPnt = f_SourceMarker;
+            var refPnt = f_SourceMarker.Curr;
             if (MM_GetChar() == '"') break;
             if (f_LastChar == '\\')
             {
@@ -223,12 +222,12 @@ internal class Lexer
 
     public Token GetToken()
     {
-        var prevMarker = f_SourceMarker;
+        var prevCoords = f_SourceMarker.Prev;
 
         // skip white chars
         while (f_LastChar <= ' ' && f_LastChar != '\0' && f_LastChar != f_NewLineChar)
         {
-            prevMarker = f_SourceMarker;
+            prevCoords = f_SourceMarker.Prev;
             MM_GetChar();
         }
 
@@ -243,48 +242,48 @@ internal class Lexer
             switch (f_Identifier.ToUpper())
             {
                 case "PRINT":
-                    return new(TokenType.Print, prevMarker, f_Identifier);
+                    return new(TokenType.Print, prevCoords, f_Identifier);
                 case "IF":
-                    return new(TokenType.If, prevMarker, f_Identifier);
+                    return new(TokenType.If, prevCoords, f_Identifier);
                 case "ENDIF":
-                    return new(TokenType.EndIf, prevMarker, f_Identifier);
+                    return new(TokenType.EndIf, prevCoords, f_Identifier);
                 case "THEN":
-                    return new(TokenType.Then, prevMarker, f_Identifier);
+                    return new(TokenType.Then, prevCoords, f_Identifier);
                 case "ELSE":
-                    return new(TokenType.Else, prevMarker, f_Identifier);
+                    return new(TokenType.Else, prevCoords, f_Identifier);
                 case "FOR":
-                    return new(TokenType.For, prevMarker, f_Identifier);
+                    return new(TokenType.For, prevCoords, f_Identifier);
                 case "TO":
-                    return new(TokenType.To, prevMarker, f_Identifier);
+                    return new(TokenType.To, prevCoords, f_Identifier);
                 case "NEXT":
-                    return new(TokenType.Next, prevMarker, f_Identifier);
+                    return new(TokenType.Next, prevCoords, f_Identifier);
                 case "GOTO":
-                    return new(TokenType.Goto, prevMarker, f_Identifier);
+                    return new(TokenType.Goto, prevCoords, f_Identifier);
                 case "INPUT":
-                    return new(TokenType.Input, prevMarker, f_Identifier);
+                    return new(TokenType.Input, prevCoords, f_Identifier);
                 case "LET":
-                    return new(TokenType.Let, prevMarker, f_Identifier);
+                    return new(TokenType.Let, prevCoords, f_Identifier);
                 case "GOSUB":
-                    return new(TokenType.Gosub, prevMarker, f_Identifier);
+                    return new(TokenType.Gosub, prevCoords, f_Identifier);
                 case "RETURN":
-                    return new(TokenType.Return, prevMarker, f_Identifier);
+                    return new(TokenType.Return, prevCoords, f_Identifier);
                 case "END":
-                    return new(TokenType.End, prevMarker, f_Identifier);
+                    return new(TokenType.End, prevCoords, f_Identifier);
                 case "OR":
-                    return new(TokenType.Or, prevMarker, f_Identifier);
+                    return new(TokenType.Or, prevCoords, f_Identifier);
                 case "AND":
-                    return new(TokenType.And, prevMarker, f_Identifier);
+                    return new(TokenType.And, prevCoords, f_Identifier);
                 case "NOT":
-                    return new(TokenType.Not, prevMarker, f_Identifier);
+                    return new(TokenType.Not, prevCoords, f_Identifier);
                 case "ASSERT":
-                    return new(TokenType.Assert, prevMarker, f_Identifier);
+                    return new(TokenType.Assert, prevCoords, f_Identifier);
                 case "REM":
                     while (f_LastChar != f_NewLineChar && f_LastChar != '\0')
                         MM_GetChar();
                     MM_GetChar();
                     return GetToken();
                 default:
-                    return new(TokenType.Identifier, prevMarker, f_Identifier);
+                    return new(TokenType.Identifier, prevCoords, f_Identifier);
             }
         }
 
@@ -303,9 +302,9 @@ internal class Lexer
             }
 
             if (!MM_TryParseReal(sb.ToString(), out var value))
-                throw new BasicException($"\"{sb}\" is not a valid number.", prevMarker);
+                throw new BasicException($"\"{sb}\" is not a valid number.", prevCoords);
             f_Value = value;
-            return new(TokenType.Value, prevMarker, sb.ToString());
+            return new(TokenType.Value, prevCoords, sb.ToString());
         }
 
         TokenType tok = TokenType.Unknown;
@@ -337,24 +336,24 @@ internal class Lexer
                     MM_GetChar();
                     if (f_LastChar == '>') tok = TokenType.NotEqual;
                     else if (f_LastChar == '=') tok = TokenType.LessEqual;
-                    else return new(TokenType.Less, prevMarker, "<");
+                    else return new(TokenType.Less, prevCoords, "<");
                     break;
                 case '>':
                     MM_GetChar();
                     if (f_LastChar == '=') tok = TokenType.MoreEqual;
-                    else return new(TokenType.More, prevMarker, ">");
+                    else return new(TokenType.More, prevCoords, ">");
                     break;
                 case '"':
                     f_Value = new Value(MM_ExtractString());
                     tok = TokenType.Value;
                     break;
                 case (char)0:
-                    return new(TokenType.EOF, prevMarker, "");
+                    return new(TokenType.EOF, prevCoords, "");
             }
         }
 
         MM_GetChar();
-        return new(tok, prevMarker, f_LastChar.ToString());
+        return new(tok, prevCoords, f_LastChar.ToString());
     }
 
     #endregion

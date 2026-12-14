@@ -31,8 +31,7 @@ namespace RookBasicSharp.Test
             }
             catch (BasicException e)
             {
-                throw;
-                Console.Error.WriteLine($"{e.Message} Line: {e.Line}");
+                Console.Error.WriteLine(e.Message);
                 return 1;
             }
             // Success!!!

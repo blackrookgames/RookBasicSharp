@@ -34,17 +34,17 @@ namespace RookBasicSharp
 
         /// <summary>Initializer for <see cref="BasicException"/></summary>
         /// <param name="message">Error message</param>
-        /// <param name="marker">Line/column marker</param>
-        public BasicException(string? message, Marker marker) :
-            this(message, line: marker.Line, column: marker.Column)
+        /// <param name="coords">Line/column coordinates</param>
+        public BasicException(string? message, LineColumnCoord coords) :
+            this(message, line: coords.Line, column: coords.Column)
         { }
 
         /// <summary>Initializer for <see cref="BasicException"/></summary>
         /// <param name="message">Error message</param>
         /// <param name="inner">Inner exception</param>
-        /// <param name="marker">Line/column marker</param>
-        public BasicException(string? message, Exception? inner, Marker marker) : 
-            this(message, inner, line: marker.Line, column: marker.Column)
+        /// <param name="coords">Line/column coordinates</param>
+        public BasicException(string? message, Exception? inner, LineColumnCoord coords) : 
+            this(message, inner, line: coords.Line, column: coords.Column)
         { }
 
         #endregion

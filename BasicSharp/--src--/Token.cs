@@ -5,12 +5,12 @@ namespace RookBasicSharp;
 /// <param name="type"></param>
 /// <param name="location"></param>
 /// <param name="operand"></param>
-public readonly struct Token(TokenType type, Marker location, string operand)
+public readonly struct Token(TokenType type, LineColumnCoord location, string operand)
 {
     #region fields
 
     private readonly TokenType f_Type = type;
-    private readonly Marker f_Location = location;
+    private readonly LineColumnCoord f_Location = location;
     private readonly string? f_Operand = operand;
 
     #endregion
@@ -21,7 +21,7 @@ public readonly struct Token(TokenType type, Marker location, string operand)
     public TokenType Type => f_Type;
 
     /// <summary>Location</summary>
-    public Marker Location => f_Location;
+    public LineColumnCoord Location => f_Location;
 
     /// <summary>Operand</summary>
     public string Operand => f_Operand ?? "";
@@ -32,11 +32,18 @@ public readonly struct Token(TokenType type, Marker location, string operand)
 
     /// <summary>Checks whether or not the token indicates the end of code</summary>
     /// <returns>Whether or not the token indicates the end of code</returns>
-    public bool IsEOF() => f_Type == TokenType.EOF;
+    public bool IsEOF() => 
+        f_Type == TokenType.EOF;
     
     /// <summary>Checks whether or not the token indicates the end of a line in code</summary>
     /// <returns>Whether or not the token indicates the end of a line in code</returns>
-    public bool IsEOL() => f_Type == TokenType.EOF || f_Type == TokenType.NewLine;
+    public bool IsEOL() => 
+        f_Type == TokenType.EOF || f_Type == TokenType.NewLine;
+    
+    /// <summary>Checks whether or not the token indicates the end of a line or a colon</summary>
+    /// <returns>Whether or not the token indicates the end of a line or a colon</returns>
+    public bool IsEOLOrColon() => 
+        f_Type == TokenType.EOF || f_Type == TokenType.NewLine || f_Type == TokenType.Colon;
 
     #endregion
 }
