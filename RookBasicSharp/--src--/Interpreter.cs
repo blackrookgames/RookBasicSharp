@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.IO;
 
 namespace RookBasicSharp;
@@ -31,6 +32,21 @@ public class Interpreter
         f_Ifcounter = 0;
         BuiltIns.InstallAll(this); // map all builtins functions
     }
+
+    #endregion
+
+    #region const
+
+    private static readonly ImmutableDictionary<TokenType, int> PRECEDENS = 
+        new Dictionary<TokenType, int>() {
+            { TokenType.Or, 0 }, { TokenType.And, 0 },
+            { TokenType.Equal, 1 }, { TokenType.NotEqual, 1 },
+            { TokenType.Less, 1 }, { TokenType.More, 1 },
+            { TokenType.LessEqual, 1 },  { TokenType.MoreEqual, 1 },
+            { TokenType.Plus, 2 }, { TokenType.Minus, 2 },
+            { TokenType.Asterisk, 3 }, {TokenType.Slash, 3 },
+            { TokenType.Caret, 4 }
+        }.ToImmutableDictionary();
 
     #endregion
 
@@ -403,29 +419,16 @@ public class Interpreter
 
     private Value MM_Expr(int min = 0)
     {
-        // originally we were using shunting-yard algorithm, but now we parse it recursively 
-        Dictionary<TokenType, int> precedens = new Dictionary<TokenType, int>()
-            {
-                { TokenType.Or, 0 }, { TokenType.And, 0 },
-                { TokenType.Equal, 1 }, { TokenType.NotEqual, 1 },
-                { TokenType.Less, 1 }, { TokenType.More, 1 },
-                { TokenType.LessEqual, 1 },  { TokenType.MoreEqual, 1 },
-                { TokenType.Plus, 2 }, { TokenType.Minus, 2 },
-                { TokenType.Asterisk, 3 }, {TokenType.Slash, 3 },
-                { TokenType.Caret, 4 }
-            };
-
         Value lhs = MM_Primary();
 
         while (true)
         {
-            if (f_LastToken.Type < TokenType.Plus || f_LastToken.Type > TokenType.And || precedens[f_LastToken.Type] < min)
-            {
+            if (!PRECEDENS.TryGetValue(f_LastToken.Type, out var preceden))
                 break;
-            }
-
+            if (preceden < min)
+                break;
             TokenType op = f_LastToken.Type;
-            int prec = precedens[f_LastToken.Type]; // Operator Precedence
+            int prec = PRECEDENS[f_LastToken.Type]; // Operator Precedence
             int assoc = 0; // 0 left, 1 right; Operator associativity
             int nextmin = assoc == 0 ? prec : prec + 1;
             MM_GetNextToken();
