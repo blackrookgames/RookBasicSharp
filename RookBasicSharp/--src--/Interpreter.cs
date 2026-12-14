@@ -9,6 +9,27 @@ namespace RookBasicSharp;
 public class Interpreter
 {
     #region nested
+
+    /// <remarks>
+    ///     Assume
+    ///     <br/>- <paramref name="interpreter"/> is not null
+    /// </remarks>
+    private class Context(Interpreter interpreter) : IInterpreterContext
+    {
+        private readonly Interpreter f_Interpreter = interpreter;
+
+        public TextReader InStream => f_Interpreter.f_InStream;
+        public TextWriter OutStream => f_Interpreter.f_OutStream;
+        public InterpreterVariableCollection Variables => f_Interpreter.f_Variables;
+        public InterpreterCommandCollection Commands => f_Interpreter.f_Commands;
+        public Token LastToken => f_Interpreter.f_LastToken;
+        public Token PrevToken => f_Interpreter.f_PrevToken;
+        public Token Keyword { get; set; }
+
+        public void Match(TokenType type) => f_Interpreter.MM_Match(type);
+        public Token GetNextToken() => f_Interpreter.MM_GetNextToken();
+        public Value Expression() => f_Interpreter.MM_Expr();
+    }
     
     public delegate Value BasicFunction(Interpreter interpreter, List<Value> args);
 
@@ -20,17 +41,32 @@ public class Interpreter
     /// <param name="input">Input BASIC code</param>
     /// <param name="inStream">Stream for user input</param>
     /// <param name="outStream">Stream for text output</param>
+    /// <exception cref="ArgumentNullException">
+    ///     <paramref name="input"/> is null
+    /// </exception>
     public Interpreter(string input, TextReader? inStream = null, TextWriter? outStream = null)
     {
-        f_InStream = (inStream is null) ? Console.In : inStream;
-        f_OutStream = (outStream is null) ? Console.Out : outStream;
-        f_Lex = new Lexer(input);
-        f_Variables = new(this);
-        f_Labels = [];
-        f_Loops = [];
-        f_Funcs = [];
-        f_Ifcounter = 0;
-        BuiltIns.InstallAll(this); // map all builtins functions
+        try
+        {
+            f_Context = new(this);
+            f_InStream = (inStream is null) ? Console.In : inStream;
+            f_OutStream = (outStream is null) ? Console.Out : outStream;
+            f_Lex = new Lexer(this, input);
+            f_Variables = new(this);
+            f_Labels = [];
+            f_Loops = [];
+            f_Commands = new(this)
+            {
+                { "ASSERT", BuiltInCommands.Assert },
+                { "PRINT", BuiltInCommands.Print },
+                { "INPUT", BuiltInCommands.Input },
+            };
+            f_Funcs = [];
+            f_Ifcounter = 0;
+            BuiltIns.InstallAll(this); // map all builtins functions
+        }
+        catch when (input is null)
+        { throw new ArgumentNullException(nameof(input)); }
     }
 
     #endregion
@@ -52,6 +88,8 @@ public class Interpreter
 
     #region fields
 
+    private readonly Context f_Context;
+
     private readonly TextReader f_InStream;
     private readonly TextWriter f_OutStream;
 
@@ -62,6 +100,8 @@ public class Interpreter
     private readonly InterpreterVariableCollection f_Variables;
     private readonly Dictionary<string, Marker> f_Labels; // already seen labels 
     private readonly Dictionary<string, Marker> f_Loops; // for loops
+
+    private readonly InterpreterCommandCollection f_Commands;
 
     private readonly Dictionary<string, BasicFunction> f_Funcs; // all maped functions
 
@@ -84,6 +124,9 @@ public class Interpreter
     /// <summary>Defined variables</summary>
     public InterpreterVariableCollection Variables => f_Variables;
 
+    /// <summary>Commands</summary>
+    public InterpreterCommandCollection Commands => f_Commands;
+
     #endregion
 
     #region private methods
@@ -104,6 +147,92 @@ public class Interpreter
             throw new BasicException("Unexpected end of file.", f_LastToken.Location);
 
         return f_LastToken;
+    }
+
+    private Value MM_Expr(int min = 0)
+    {
+        Value lhs = MM_Primary();
+
+        while (true)
+        {
+            if (!PRECEDENS.TryGetValue(f_LastToken.Type, out var preceden))
+                break;
+            if (preceden < min)
+                break;
+            TokenType op = f_LastToken.Type;
+            int prec = PRECEDENS[f_LastToken.Type]; // Operator Precedence
+            int assoc = 0; // 0 left, 1 right; Operator associativity
+            int nextmin = assoc == 0 ? prec : prec + 1;
+            MM_GetNextToken();
+            Value rhs = MM_Expr(nextmin);
+            lhs = lhs.BinOp(rhs, op);
+        }
+
+        return lhs;
+    }
+
+    private Value MM_Primary()
+    {
+        Value prim = Value.Zero;
+
+        if (f_LastToken.Type == TokenType.Value)
+        {
+            // number | string
+            prim = f_Lex.Value;
+            MM_GetNextToken();
+        }
+        else if (f_LastToken.Type == TokenType.Identifier)
+        {
+            // ident | ident '(' args ')'
+            if (f_Variables.IsDefined(f_Lex.Identifier))
+            {
+                prim = f_Variables[f_Lex.Identifier];
+            }
+            else if (f_Funcs.ContainsKey(f_Lex.Identifier))
+            {
+                string name = f_Lex.Identifier;
+                List<Value> args = new List<Value>();
+                MM_GetNextToken();
+                MM_Match(TokenType.LParen);
+
+            start:
+                if (MM_GetNextToken().Type != TokenType.RParen)
+                {
+                    args.Add(MM_Expr());
+                    if (f_LastToken.Type == TokenType.Comma)
+                        goto start;
+                }
+
+                prim = f_Funcs[name](null!, args);
+            }
+            else
+            {
+                throw new BasicException("Undeclared variable " + f_Lex.Identifier);
+            }
+            MM_GetNextToken();
+        }
+        else if (f_LastToken.Type == TokenType.LParen)
+        {
+            // '(' expr ')'
+            MM_GetNextToken();
+            prim = MM_Expr();
+            MM_Match(TokenType.RParen);
+            MM_GetNextToken();
+        }
+        else if (f_LastToken.Type == TokenType.Plus || f_LastToken.Type == TokenType.Minus || f_LastToken.Type == TokenType.Not)
+        {
+            // unary operator
+            // '-' | '+' primary
+            TokenType op = f_LastToken.Type;
+            MM_GetNextToken();
+            prim = MM_Primary().UnaryOp(op);
+        }
+        else
+        {
+            throw new BasicException("Unexpected token in primary!", f_LastToken.Location);
+        }
+
+        return prim;
     }
 
     private void MM_Line()
@@ -130,14 +259,9 @@ public class Interpreter
         MM_GetNextToken();
         switch (keyword.Type)
         {
-            case TokenType.Assert:
-                MM_Cmd_Assert(keyword);
-                break;
-            case TokenType.Print:
-                MM_Cmd_Print(keyword);
-                break;
-            case TokenType.Input:
-                MM_Cmd_Input(keyword);
+            case TokenType.Command:
+                f_Context.Keyword = keyword;
+                f_Commands[keyword.Operand](f_Context);
                 break;
             case TokenType.Goto:
                 MM_St_Goto(keyword);
@@ -180,65 +304,6 @@ public class Interpreter
             // we can execute more statments in single line if we use ":"
             MM_GetNextToken();
             MM_Statment();
-        }
-    }
-
-    private void MM_Cmd_Assert(Token keyword)
-    {
-        bool success = MM_Expr().BinOp(new Value(0), TokenType.Equal).Real != 1;
-        if (success) return;
-        throw new BasicException("Assertion fault.", keyword.Location);
-    }
-
-    private void MM_Cmd_Print(Token keyword)
-    {
-        bool newline = true;
-        while (!f_LastToken.IsEOLOrColon())
-        {
-            // Is this a semicolon
-            if (f_LastToken.Type == TokenType.Semicolon)
-            {
-                MM_GetNextToken();
-                if (f_LastToken.IsEOLOrColon())
-                {
-                    newline = false;
-                    break;
-                }
-            }
-            // No! Is this a comma
-            else if (f_LastToken.Type == TokenType.Comma)
-            {
-                MM_GetNextToken();
-                f_OutStream.Write('\t');
-            }
-            // No!
-            else
-            {
-                f_OutStream.Write(MM_Expr().ToString());
-            }
-        }
-        if (newline)
-            f_OutStream.WriteLine();
-    }
-
-    private void MM_Cmd_Input(Token keyword)
-    {
-        while (true)
-        {
-            MM_Match(TokenType.Identifier);
-
-            f_Variables.Set(f_Lex.Identifier, new Value());
-
-            string? input = f_InStream.ReadLine();
-            // try to parse as decimal, if failed read value as string
-            if (Value.TryParseReal(input, out Value d))
-                f_Variables.Set(f_Lex.Identifier, d);
-            else
-                f_Variables.Set(f_Lex.Identifier, new Value($"{input}"));
-
-            MM_GetNextToken();
-            if (f_LastToken.Type != TokenType.Comma) break;
-            MM_GetNextToken();
         }
     }
 
@@ -388,7 +453,7 @@ public class Interpreter
         MM_GetNextToken();
         v = MM_Expr();
 
-        if (f_Variables.Get(var).BinOp(v, TokenType.More).Real == 1)
+        if (f_Variables[var].BinOp(v, TokenType.More).Real == 1)
         {
             while (true)
             {
@@ -409,98 +474,12 @@ public class Interpreter
         // jump to begining of the "for" loop
         MM_Match(TokenType.Identifier);
         string var = f_Lex.Identifier;
-        f_Variables.Set(var, f_Variables.Get(var).BinOp(new Value(1), TokenType.Plus));
+        f_Variables.Set(var, f_Variables[var].BinOp(new Value(1), TokenType.Plus));
         f_Lex.GoTo(new Marker(
             f_Loops[var].Pointer - 1, 
             new(f_Loops[var].Curr.Line, f_Loops[var].Curr.Column - 1),
             new(f_Loops[var].Curr.Line, f_Loops[var].Curr.Column)));
         f_LastToken = new(TokenType.NewLine, default, "");
-    }
-
-    private Value MM_Expr(int min = 0)
-    {
-        Value lhs = MM_Primary();
-
-        while (true)
-        {
-            if (!PRECEDENS.TryGetValue(f_LastToken.Type, out var preceden))
-                break;
-            if (preceden < min)
-                break;
-            TokenType op = f_LastToken.Type;
-            int prec = PRECEDENS[f_LastToken.Type]; // Operator Precedence
-            int assoc = 0; // 0 left, 1 right; Operator associativity
-            int nextmin = assoc == 0 ? prec : prec + 1;
-            MM_GetNextToken();
-            Value rhs = MM_Expr(nextmin);
-            lhs = lhs.BinOp(rhs, op);
-        }
-
-        return lhs;
-    }
-
-    private Value MM_Primary()
-    {
-        Value prim = Value.Zero;
-
-        if (f_LastToken.Type == TokenType.Value)
-        {
-            // number | string
-            prim = f_Lex.Value;
-            MM_GetNextToken();
-        }
-        else if (f_LastToken.Type == TokenType.Identifier)
-        {
-            // ident | ident '(' args ')'
-            if (f_Variables.IsDefined(f_Lex.Identifier))
-            {
-                prim = f_Variables.Get(f_Lex.Identifier);
-            }
-            else if (f_Funcs.ContainsKey(f_Lex.Identifier))
-            {
-                string name = f_Lex.Identifier;
-                List<Value> args = new List<Value>();
-                MM_GetNextToken();
-                MM_Match(TokenType.LParen);
-
-            start:
-                if (MM_GetNextToken().Type != TokenType.RParen)
-                {
-                    args.Add(MM_Expr());
-                    if (f_LastToken.Type == TokenType.Comma)
-                        goto start;
-                }
-
-                prim = f_Funcs[name](null!, args);
-            }
-            else
-            {
-                throw new BasicException("Undeclared variable " + f_Lex.Identifier);
-            }
-            MM_GetNextToken();
-        }
-        else if (f_LastToken.Type == TokenType.LParen)
-        {
-            // '(' expr ')'
-            MM_GetNextToken();
-            prim = MM_Expr();
-            MM_Match(TokenType.RParen);
-            MM_GetNextToken();
-        }
-        else if (f_LastToken.Type == TokenType.Plus || f_LastToken.Type == TokenType.Minus || f_LastToken.Type == TokenType.Not)
-        {
-            // unary operator
-            // '-' | '+' primary
-            TokenType op = f_LastToken.Type;
-            MM_GetNextToken();
-            prim = MM_Primary().UnaryOp(op);
-        }
-        else
-        {
-            throw new BasicException("Unexpected token in primary!", f_LastToken.Location);
-        }
-
-        return prim;
     }
 
     #endregion

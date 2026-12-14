@@ -36,7 +36,7 @@ How to use
 
 ```cs
 using System;
-using BasicSharp;
+using RookBasicSharp;
 
 namespace MyApp
 {
@@ -46,8 +46,6 @@ namespace MyApp
         {
             string code = "print \"Hello World\"";
             Interpreter basic = new Interpreter(code);
-            basic.printHandler += Console.WriteLine;
-            basic.inputHandler += Console.ReadLine; 
             try
             {
                 basic.Exec();
@@ -55,7 +53,6 @@ namespace MyApp
             catch (BasicException e)
             {
                 Console.WriteLine(e.Message);
-                Console.WriteLine(e.Line);
             }
         }
     }

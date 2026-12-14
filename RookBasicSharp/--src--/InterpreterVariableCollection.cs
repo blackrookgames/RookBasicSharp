@@ -12,7 +12,7 @@ public class InterpreterVariableCollection : IReadOnlyCollection<InterpreterVari
     ///     Assume
     ///     <br/>- <paramref name="interpreter"/> is not null
     ///     <br/><br/>
-    ///     Also accessed by <see cref="Interpreter"/>
+    ///     Also accessed by <see cref="RookBasicSharp.Interpreter"/>
     /// </remarks>
     internal InterpreterVariableCollection(Interpreter interpreter)
     {
@@ -94,22 +94,6 @@ public class InterpreterVariableCollection : IReadOnlyCollection<InterpreterVari
         return false;
     }
 
-    /// <summary>Gets the value of a variable</summary>
-    /// <param name="name">Variable name</param>
-    /// <returns>Variable value</returns>
-    /// <exception cref="BasicException">
-    ///     <paramref name="name"/> does not refer to a defined variable
-    /// </exception>
-    public Value Get(string? name)
-    {
-        if (name is not null)
-        {
-            if (f_Variables.TryGetValue(name, out var value))
-                return value;
-        }
-        throw new BasicException($"No variable named \"{name}\" has been defined.");
-    }
-
     /// <summary>Sets the value of the specified variable</summary>
     /// <param name="name">Variable name</param>
     /// <param name="value">Variable value</param>
@@ -147,6 +131,29 @@ public class InterpreterVariableCollection : IReadOnlyCollection<InterpreterVari
     public void Clear()
     {
         f_Variables.Clear();
+    }
+
+    #endregion
+
+    #region operators
+
+    /// <summary>Gets the value of a variable</summary>
+    /// <param name="name">Variable name</param>
+    /// <returns>Variable value</returns>
+    /// <exception cref="BasicException">
+    ///     <paramref name="name"/> does not refer to a defined variable
+    /// </exception>
+    public Value this[string? name]
+    {
+        get
+        {
+            if (name is not null)
+            {
+                if (f_Variables.TryGetValue(name, out var value))
+                    return value;
+            }
+            throw new BasicException($"No variable named \"{name}\" has been defined.");
+        }
     }
 
     #endregion

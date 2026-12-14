@@ -1,0 +1,50 @@
+using System;
+using System.IO;
+
+namespace RookBasicSharp;
+
+/// <summary>Represents an interpreter context</summary>
+public interface IInterpreterContext
+{
+    /// <summary>Stream for user input</summary>
+    public TextReader InStream { get; }
+
+    /// <summary>Stream for text output</summary>
+    public TextWriter OutStream { get; }
+
+    /// <summary>Defined variables</summary>
+    public InterpreterVariableCollection Variables { get; }
+
+    /// <summary>Commands</summary>
+    public InterpreterCommandCollection Commands { get; }
+    
+    /// <summary>Last seen token</summary>
+    public Token LastToken { get; }
+
+    /// <summary>Token before <see cref="LastToken"/></summary>
+    public Token PrevToken { get; }
+
+    /// <summary>Keyword token</summary>
+    public Token Keyword { get; }
+
+    /// <summary>Asserts that <see cref="LastToken"/> is of the specified type</summary>
+    /// <param name="type">Target type</param>
+    /// <exception cref="BasicException">
+    ///     <see cref="LastToken"/>.Type does not equal <paramref name="type"/>
+    /// </exception>
+    public void Match(TokenType type);
+
+    /// <summary>Advances the context to the next token</summary>
+    /// <returns>Retrieved token</returns>
+    /// <exception cref="BasicException">
+    ///     Unexpected end of file
+    /// </exception>
+    public Token GetNextToken();
+
+    /// <summary>Interprets an expression, advancing the context accordingly</summary>
+    /// <returns>Expression return value</returns>
+    /// <exception cref="BasicException">
+    ///     An error occurred
+    /// </exception>
+    public Value Expression();
+}

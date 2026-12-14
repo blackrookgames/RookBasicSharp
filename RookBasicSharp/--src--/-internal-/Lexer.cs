@@ -7,13 +7,19 @@ internal class Lexer
 {
     #region init
 
-    /// <summary>Initializer for <see cref="Lexer"/></summary>
-    /// <param name="input">Input string</param>
+    /// <remarks>
+    ///     Assume
+    ///     <br/>- <paramref name="interpreter"/> is not null
+    ///     <br/><br/>
+    ///     Also accessed by <see cref="Interpreter"/>
+    /// </remarks>
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="input"/> is null
     /// </exception>
-    public Lexer(string input)
+    internal Lexer(Interpreter interpreter, string input)
     {
+        ArgumentNullException.ThrowIfNull(input);
+        f_Interpreter = interpreter;
         f_NewLineChar = MM_DetermineNLChar(input);
         f_Source = input;
         f_SourceMarker = new Marker(-1, new(1, 1), new(0, 0));
@@ -23,6 +29,8 @@ internal class Lexer
     #endregion
 
     #region fields
+
+    private readonly Interpreter f_Interpreter;
 
     private readonly char f_NewLineChar;
     private readonly string f_Source;
@@ -239,10 +247,11 @@ internal class Lexer
             while (MM_GetChar().IsLetterDigitOrUnderscore())
                 f_Identifier += f_LastChar;
 
+            if (f_Interpreter.Commands.Exists(f_Identifier))
+                return new(TokenType.Command, prevCoords, f_Identifier);
+
             switch (f_Identifier.ToUpper())
             {
-                case "PRINT":
-                    return new(TokenType.Print, prevCoords, f_Identifier);
                 case "IF":
                     return new(TokenType.If, prevCoords, f_Identifier);
                 case "ENDIF":
@@ -259,8 +268,6 @@ internal class Lexer
                     return new(TokenType.Next, prevCoords, f_Identifier);
                 case "GOTO":
                     return new(TokenType.Goto, prevCoords, f_Identifier);
-                case "INPUT":
-                    return new(TokenType.Input, prevCoords, f_Identifier);
                 case "LET":
                     return new(TokenType.Let, prevCoords, f_Identifier);
                 case "GOSUB":
@@ -275,8 +282,6 @@ internal class Lexer
                     return new(TokenType.And, prevCoords, f_Identifier);
                 case "NOT":
                     return new(TokenType.Not, prevCoords, f_Identifier);
-                case "ASSERT":
-                    return new(TokenType.Assert, prevCoords, f_Identifier);
                 case "REM":
                     while (f_LastChar != f_NewLineChar && f_LastChar != '\0')
                         MM_GetChar();

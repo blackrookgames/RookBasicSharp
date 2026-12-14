@@ -9,7 +9,7 @@ public enum TokenType
     Value,
 
     //Keywords
-    Print,
+    Command,
     If,
     EndIf,
     Then,
@@ -18,13 +18,11 @@ public enum TokenType
     To,
     Next,
     Goto,
-    Input,
     Let,
     Gosub,
     Return,
     Rem,
     End,
-    Assert,
 
     NewLine,
     Colon,
