@@ -1,3 +1,3 @@
 #!/bin/bash
 
-"$(dirname $BASH_SOURCE)/BasicSharp.Test/bin/Debug/net10.0/BasicSharp.Test" "$@"
+"$(dirname $BASH_SOURCE)/test/bin/Debug/net8.0/test" "$@"

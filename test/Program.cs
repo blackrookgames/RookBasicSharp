@@ -1,8 +1,9 @@
 ﻿using System;
 using System.IO;
 using System.Collections.Generic;
+using RookBasicSharp;
 
-namespace RookBasicSharp.Test
+namespace test
 {
     class Program
     {

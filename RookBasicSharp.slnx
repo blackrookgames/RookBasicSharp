@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="RookBasicSharp/RookBasicSharp.csproj" />
+  <Project Path="test/test.csproj" />
+</Solution>
