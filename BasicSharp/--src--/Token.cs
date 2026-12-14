@@ -27,4 +27,16 @@ public readonly struct Token(TokenType type, Marker location, string operand)
     public string Operand => f_Operand ?? "";
 
     #endregion
+
+    #region methods
+
+    /// <summary>Checks whether or not the token indicates the end of code</summary>
+    /// <returns>Whether or not the token indicates the end of code</returns>
+    public bool IsEOF() => f_Type == TokenType.EOF;
+    
+    /// <summary>Checks whether or not the token indicates the end of a line in code</summary>
+    /// <returns>Whether or not the token indicates the end of a line in code</returns>
+    public bool IsEOL() => f_Type == TokenType.EOF || f_Type == TokenType.NewLine;
+
+    #endregion
 }

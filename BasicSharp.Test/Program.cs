@@ -8,7 +8,23 @@ namespace RookBasicSharp.Test
     {
         static int Main(string[] args)
         {
-            Interpreter basic = new(File.ReadAllText("./test.bas"));
+            // Make sure there's arguments
+            if (args is null || args.Length == 0)
+            {
+                Console.WriteLine("BasicSharp.Test <path>");
+                return 0;
+            }
+            // Open file
+            string code;
+            try
+            { code = File.ReadAllText(args[0]); }
+            catch (Exception e)
+            {
+                Console.Error.WriteLine(e.Message);
+                return 1;
+            }
+            // Execute
+            Interpreter basic = new(code);
             try
             {
                 basic.Exec();
@@ -19,6 +35,7 @@ namespace RookBasicSharp.Test
                 Console.Error.WriteLine($"{e.Message} Line: {e.Line}");
                 return 1;
             }
+            // Success!!!
             return 0;
         }
     }

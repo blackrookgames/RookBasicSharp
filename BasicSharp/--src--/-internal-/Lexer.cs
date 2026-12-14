@@ -221,7 +221,7 @@ internal class Lexer
         f_SourceMarker = marker;
     }
 
-    public TokenType GetToken()
+    public Token GetToken()
     {
         var prevMarker = f_SourceMarker;
 
@@ -242,31 +242,49 @@ internal class Lexer
 
             switch (f_Identifier.ToUpper())
             {
-                case "PRINT": return TokenType.Print;
-                case "IF": return TokenType.If;
-                case "ENDIF": return TokenType.EndIf;
-                case "THEN": return TokenType.Then;
-                case "ELSE": return TokenType.Else;
-                case "FOR": return TokenType.For;
-                case "TO": return TokenType.To;
-                case "NEXT": return TokenType.Next;
-                case "GOTO": return TokenType.Goto;
-                case "INPUT": return TokenType.Input;
-                case "LET": return TokenType.Let;
-                case "GOSUB": return TokenType.Gosub;
-                case "RETURN": return TokenType.Return;
-                case "END": return TokenType.End;
-                case "OR": return TokenType.Or;
-                case "AND": return TokenType.And;
-                case "NOT": return TokenType.Not;
-                case "ASSERT": return TokenType.Assert;
+                case "PRINT":
+                    return new(TokenType.Print, prevMarker, f_Identifier);
+                case "IF":
+                    return new(TokenType.If, prevMarker, f_Identifier);
+                case "ENDIF":
+                    return new(TokenType.EndIf, prevMarker, f_Identifier);
+                case "THEN":
+                    return new(TokenType.Then, prevMarker, f_Identifier);
+                case "ELSE":
+                    return new(TokenType.Else, prevMarker, f_Identifier);
+                case "FOR":
+                    return new(TokenType.For, prevMarker, f_Identifier);
+                case "TO":
+                    return new(TokenType.To, prevMarker, f_Identifier);
+                case "NEXT":
+                    return new(TokenType.Next, prevMarker, f_Identifier);
+                case "GOTO":
+                    return new(TokenType.Goto, prevMarker, f_Identifier);
+                case "INPUT":
+                    return new(TokenType.Input, prevMarker, f_Identifier);
+                case "LET":
+                    return new(TokenType.Let, prevMarker, f_Identifier);
+                case "GOSUB":
+                    return new(TokenType.Gosub, prevMarker, f_Identifier);
+                case "RETURN":
+                    return new(TokenType.Return, prevMarker, f_Identifier);
+                case "END":
+                    return new(TokenType.End, prevMarker, f_Identifier);
+                case "OR":
+                    return new(TokenType.Or, prevMarker, f_Identifier);
+                case "AND":
+                    return new(TokenType.And, prevMarker, f_Identifier);
+                case "NOT":
+                    return new(TokenType.Not, prevMarker, f_Identifier);
+                case "ASSERT":
+                    return new(TokenType.Assert, prevMarker, f_Identifier);
                 case "REM":
                     while (f_LastChar != f_NewLineChar && f_LastChar != '\0')
                         MM_GetChar();
                     MM_GetChar();
                     return GetToken();
                 default:
-                    return TokenType.Identifier;
+                    return new(TokenType.Identifier, prevMarker, f_Identifier);
             }
         }
 
@@ -287,7 +305,7 @@ internal class Lexer
             if (!MM_TryParseReal(sb.ToString(), out var value))
                 throw new BasicException($"\"{sb}\" is not a valid number.", prevMarker);
             f_Value = value;
-            return TokenType.Value;
+            return new(TokenType.Value, prevMarker, sb.ToString());
         }
 
         TokenType tok = TokenType.Unknown;
@@ -319,24 +337,24 @@ internal class Lexer
                     MM_GetChar();
                     if (f_LastChar == '>') tok = TokenType.NotEqual;
                     else if (f_LastChar == '=') tok = TokenType.LessEqual;
-                    else return TokenType.Less;
+                    else return new(TokenType.Less, prevMarker, "<");
                     break;
                 case '>':
                     MM_GetChar();
                     if (f_LastChar == '=') tok = TokenType.MoreEqual;
-                    else return TokenType.More;
+                    else return new(TokenType.More, prevMarker, ">");
                     break;
                 case '"':
                     f_Value = new Value(MM_ExtractString());
                     tok = TokenType.Value;
                     break;
                 case (char)0:
-                    return TokenType.EOF;
+                    return new(TokenType.EOF, prevMarker, "");
             }
         }
 
         MM_GetChar();
-        return tok;
+        return new(tok, prevMarker, f_LastChar.ToString());
     }
 
     #endregion
