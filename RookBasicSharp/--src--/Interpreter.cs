@@ -14,7 +14,7 @@ public class Interpreter
     ///     Assume
     ///     <br/>- <paramref name="interpreter"/> is not null
     /// </remarks>
-    private class Context(Interpreter interpreter) : IInterpreterContext
+    private class CommandContext(Interpreter interpreter) : IInterpreterCommandContext
     {
         private readonly Interpreter f_Interpreter = interpreter;
 
@@ -30,8 +30,21 @@ public class Interpreter
         public Token GetNextToken() => f_Interpreter.MM_GetNextToken();
         public Value Expression() => f_Interpreter.MM_Expr();
     }
-    
-    public delegate Value BasicFunction(Interpreter interpreter, List<Value> args);
+
+    /// <remarks>
+    ///     Assume
+    ///     <br/>- <paramref name="interpreter"/> is not null
+    /// </remarks>
+    private class FunctionContext(Interpreter interpreter) : IInterpreterFunctionContext
+    {
+        private readonly Interpreter f_Interpreter = interpreter;
+
+        public TextReader InStream => f_Interpreter.f_InStream;
+        public TextWriter OutStream => f_Interpreter.f_OutStream;
+        public InterpreterVariableCollection Variables => f_Interpreter.f_Variables;
+        public InterpreterCommandCollection Commands => f_Interpreter.f_Commands;
+        public IReadOnlyList<Value> Arguments { get; set; } = [];
+    }
 
     #endregion
 
@@ -48,7 +61,8 @@ public class Interpreter
     {
         try
         {
-            f_Context = new(this);
+            f_CommandContext = new(this);
+            f_FunctionContext = new(this);
             f_InStream = (inStream is null) ? Console.In : inStream;
             f_OutStream = (outStream is null) ? Console.Out : outStream;
             f_Lex = new Lexer(this, input);
@@ -61,9 +75,18 @@ public class Interpreter
                 { "PRINT", BuiltInCommands.Print },
                 { "INPUT", BuiltInCommands.Input },
             };
-            f_Funcs = [];
+            f_Functions = new(this)
+            {
+                { "STR", BuiltInFunctions.Str },
+                { "NUM", BuiltInFunctions.Num },
+                { "ISSTR", BuiltInFunctions.IsStr },
+                { "ISNUM", BuiltInFunctions.IsNum },
+                { "ABS", BuiltInFunctions.Abs },
+                { "MIN", BuiltInFunctions.Min },
+                { "MAX", BuiltInFunctions.Max },
+                { "NOT", BuiltInFunctions.Not },
+            };
             f_Ifcounter = 0;
-            BuiltIns.InstallAll(this); // map all builtins functions
         }
         catch when (input is null)
         { throw new ArgumentNullException(nameof(input)); }
@@ -88,7 +111,8 @@ public class Interpreter
 
     #region fields
 
-    private readonly Context f_Context;
+    private readonly CommandContext f_CommandContext;
+    private readonly FunctionContext f_FunctionContext;
 
     private readonly TextReader f_InStream;
     private readonly TextWriter f_OutStream;
@@ -102,8 +126,7 @@ public class Interpreter
     private readonly Dictionary<string, Marker> f_Loops; // for loops
 
     private readonly InterpreterCommandCollection f_Commands;
-
-    private readonly Dictionary<string, BasicFunction> f_Funcs; // all maped functions
+    private readonly InterpreterFunctionCollection f_Functions;
 
     private int f_Ifcounter; // counter used for matching "if" with "else"
 
@@ -126,6 +149,9 @@ public class Interpreter
 
     /// <summary>Commands</summary>
     public InterpreterCommandCollection Commands => f_Commands;
+
+    /// <summary>Functions</summary>
+    public InterpreterFunctionCollection Functions => f_Functions;
 
     #endregion
 
@@ -183,31 +209,33 @@ public class Interpreter
         }
         else if (f_LastToken.Type == TokenType.Identifier)
         {
-            // ident | ident '(' args ')'
-            if (f_Variables.IsDefined(f_Lex.Identifier))
+            // Is this a variable?
+            if (!f_Variables.TryGet(f_LastToken.Operand, out prim))
             {
-                prim = f_Variables[f_Lex.Identifier];
-            }
-            else if (f_Funcs.ContainsKey(f_Lex.Identifier))
-            {
-                string name = f_Lex.Identifier;
-                List<Value> args = new List<Value>();
-                MM_GetNextToken();
-                MM_Match(TokenType.LParen);
-
-            start:
-                if (MM_GetNextToken().Type != TokenType.RParen)
+                // No! Is it a function?
+                if (f_Functions.TryGet(f_LastToken.Operand, out var func))
                 {
-                    args.Add(MM_Expr());
-                    if (f_LastToken.Type == TokenType.Comma)
-                        goto start;
-                }
+                    string name = f_LastToken.Operand;
+                    List<Value> args = [];
+                    MM_GetNextToken();
+                    MM_Match(TokenType.LParen);
 
-                prim = f_Funcs[name](null!, args);
-            }
-            else
-            {
-                throw new BasicException("Undeclared variable " + f_Lex.Identifier);
+                start:
+                    if (MM_GetNextToken().Type != TokenType.RParen)
+                    {
+                        args.Add(MM_Expr());
+                        if (f_LastToken.Type == TokenType.Comma)
+                            goto start;
+                    }
+
+                    f_FunctionContext.Arguments = args;
+                    prim = func(f_FunctionContext);
+                }
+                // No!
+                else
+                {
+                    throw new BasicException("Undeclared variable " + f_Lex.Identifier);
+                }
             }
             MM_GetNextToken();
         }
@@ -260,8 +288,8 @@ public class Interpreter
         switch (keyword.Type)
         {
             case TokenType.Command:
-                f_Context.Keyword = keyword;
-                f_Commands[keyword.Operand](f_Context);
+                f_CommandContext.Keyword = keyword;
+                f_Commands[keyword.Operand](f_CommandContext);
                 break;
             case TokenType.Goto:
                 MM_St_Goto(keyword);
@@ -485,12 +513,6 @@ public class Interpreter
     #endregion
 
     #region methods
-
-    public void AddFunction(string name, BasicFunction function)
-    {
-        if (!f_Funcs.ContainsKey(name)) f_Funcs.Add(name, function);
-        else f_Funcs[name] = function;
-    }
 
     public void Exec()
     {

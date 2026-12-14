@@ -5,15 +5,17 @@ namespace RookBasicSharp;
 /// <summary>Commands initially included when an interpreter instance is created</summary>
 public static class BuiltInCommands
 {
+    #region methods
+
     /// <summary>ASSERT command</summary>
-    /// <param name="context">Interpreter context</param>
+    /// <param name="context">Command context</param>
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="context"/> is null
     /// </exception>
     /// <exception cref="BasicException">
     ///     Assertion error
     /// </exception>
-    public static void Assert(IInterpreterContext context)
+    public static void Assert(IInterpreterCommandContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
         bool success = context.Expression().BinOp(new Value(0), TokenType.Equal).Real != 1;
@@ -22,14 +24,14 @@ public static class BuiltInCommands
     }
     
     /// <summary>PRINT command</summary>
-    /// <param name="context">Interpreter context</param>
+    /// <param name="context">Command context</param>
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="context"/> is null
     /// </exception>
     /// <exception cref="BasicException">
     ///     An error occurred
     /// </exception>
-    public static void Print(IInterpreterContext context)
+    public static void Print(IInterpreterCommandContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
         bool newline = true;
@@ -62,14 +64,14 @@ public static class BuiltInCommands
     }
     
     /// <summary>INPUT command</summary>
-    /// <param name="context">Interpreter context</param>
+    /// <param name="context">Command context</param>
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="context"/> is null
     /// </exception>
     /// <exception cref="BasicException">
     ///     An error occurred
     /// </exception>
-    public static void Input(IInterpreterContext context)
+    public static void Input(IInterpreterCommandContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
         while (true)
@@ -89,4 +91,6 @@ public static class BuiltInCommands
             context.GetNextToken();
         }
     }
+
+    #endregion
 }

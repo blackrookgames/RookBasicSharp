@@ -9,7 +9,7 @@ public readonly struct InterpreterCommand(string name, InterpreterCommandAction 
 {
     #region const
 
-    private static void DummyAction(IInterpreterContext context) { }
+    private static void DummyAction(IInterpreterCommandContext context) { }
 
     #endregion
 

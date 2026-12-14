@@ -7,6 +7,29 @@ namespace test
 {
     class Program
     {
+        static Random random = new(0);
+
+        static void Randomize(IInterpreterCommandContext context)
+        {
+            random = new((int)(DateTime.UtcNow.Ticks & 0x7FFFFFFF));
+        }
+
+        static Value Rnd(IInterpreterFunctionContext context)
+        {
+            FunctionUtil.CheckArgRange(context, max: 2);
+            if (context.Arguments.Count > 0)
+            {
+                var arg0 = (long)Math.Ceiling(context.Arguments[0].Real);
+                if (context.Arguments.Count > 1)
+                {
+                    var arg1 = (long)Math.Ceiling(context.Arguments[1].Real);
+                    return new(random.NextInt64(arg0, arg1));
+                }
+                return new(random.NextInt64(arg0));
+            }
+            return new(random.NextInt64());
+        }
+
         static int Main(string[] args)
         {
             // Make sure there's arguments
@@ -24,8 +47,11 @@ namespace test
                 Console.Error.WriteLine(e.Message);
                 return 1;
             }
-            // Execute
+            // Initialize interpreter
             Interpreter basic = new(code);
+            basic.Commands.Add("RANDOMIZE", Randomize);
+            basic.Functions.Add("RND", Rnd);
+            // Execute
             try
             {
                 basic.Exec();

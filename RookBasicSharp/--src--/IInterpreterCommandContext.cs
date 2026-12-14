@@ -3,8 +3,8 @@ using System.IO;
 
 namespace RookBasicSharp;
 
-/// <summary>Represents an interpreter context</summary>
-public interface IInterpreterContext
+/// <summary>Represents a BASIC command context</summary>
+public interface IInterpreterCommandContext
 {
     /// <summary>Stream for user input</summary>
     public TextReader InStream { get; }
