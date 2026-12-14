@@ -1,7 +1,7 @@
 ﻿
-namespace BasicSharp;
+namespace RookBasicSharp;
 
-public enum Token
+public enum TokenType
 {
     Unknown,
 

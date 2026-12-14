@@ -2,30 +2,24 @@
 using System.IO;
 using System.Collections.Generic;
 
-namespace BasicSharp.Test
+namespace RookBasicSharp.Test
 {
     class Program
     {
-        static void Main(string[] args)
+        static int Main(string[] args)
         {
-            foreach (string file in Directory.GetFiles(Path.Combine(Environment.CurrentDirectory, "Tests"), "*.bas"))
+            Interpreter basic = new(File.ReadAllText("./test.bas"));
+            try
             {
-                Interpreter basic = new Interpreter(File.ReadAllText(file));
-                basic.printHandler += Console.WriteLine;
-                basic.inputHandler += Console.ReadLine; 
-                try
-                {
-                    basic.Exec();
-                }
-                catch (Exception e)
-                {
-                    Console.WriteLine("BAD");
-                    Console.WriteLine(e.Message);
-                    continue;
-                }
-                Console.WriteLine("OK");
+                basic.Exec();
             }
-            Console.Read();
+            catch (BasicException e)
+            {
+                throw;
+                Console.Error.WriteLine($"{e.Message} Line: {e.Line}");
+                return 1;
+            }
+            return 0;
         }
     }
 }

@@ -1,0 +1,344 @@
+using System;
+using System.Text;
+
+namespace RookBasicSharp;
+
+internal class Lexer
+{
+    #region init
+
+    /// <summary>Initializer for <see cref="Lexer"/></summary>
+    /// <param name="input">Input string</param>
+    /// <exception cref="ArgumentNullException">
+    ///     <paramref name="input"/> is null
+    /// </exception>
+    public Lexer(string input)
+    {
+        f_NewLineChar = MM_DetermineNLChar(input);
+        f_Source = input;
+        f_SourceMarker = new Marker(-1, 1, 1);
+        MM_GetChar();
+    }
+
+    #endregion
+
+    #region fields
+
+    private readonly char f_NewLineChar;
+    private readonly string f_Source;
+    private Marker f_SourceMarker; // current position in source string
+    private char f_LastChar;
+
+    private Marker f_TokenMarker = default;
+    private string f_Identifier = "";
+    private Value f_Value = default;
+
+    #endregion
+
+    #region properties
+
+    /// <summary>Token marker</summary>
+    public Marker TokenMarker => f_TokenMarker;
+    
+    /// <summary>Last encountered identifier</summary>
+    public string Identifier => f_Identifier;
+
+    /// <summary>Last number or string</summary>
+    public Value Value => f_Value;
+
+    #endregion
+
+    #region private methods
+
+    private static char MM_DetermineNLChar(string? input)
+    {
+        int lf = 0;
+        int cr = 0;
+        if (input is not null)
+        {
+            foreach (char c in input)
+            {
+                if (c == '\n')
+                    ++lf;
+                else if (c == '\r')
+                    ++cr;
+            }
+        }
+        return (cr > lf) ? '\r' : '\n';
+    }
+
+    private static bool MM_TryParseReal(string? s, out Value value)
+    {
+        if (s is not null)
+        {
+            if (s.Length > 0)
+            {
+                // Can it be parsed as binary or hexadecimal?
+                if (s.Length >= 2 && s[0] == '0')
+                {
+                    var notation = s[1];
+                    // Is it in binary notation
+                    if (notation == 'b' || notation == 'B')
+                    {
+                        // Make sure value isn't too short
+                        if (s.Length == 2) goto fail;
+                        // Make sure value isn't too long
+                        if ((s.Length - 2) > 64) goto fail;
+                        // Parse value
+                        ulong v = 0;
+                        for (int i = 2; i < s.Length; ++i)
+                        {
+                            var c = s[i];
+                            v <<= 1;
+                            if (c == '0' || c == '1')
+                                v |= c - (ulong)'0';
+                            else
+                                goto fail;
+                        }
+                        value = new(v);
+                        return true;
+                    }
+                    // Is it in hexadecimal notation
+                    if (notation == 'x' || notation == 'X')
+                    {
+                        // Make sure value isn't too short
+                        if (s.Length == 2) goto fail;
+                        // Make sure value isn't too long
+                        if ((s.Length - 2) > 16) goto fail;
+                        // Parse value
+                        ulong v = 0;
+                        for (int i = 2; i < s.Length; ++i)
+                        {
+                            var c = s[i];
+                            v <<= 4;
+                            if (c >= '0' && c <= '9')
+                                v |= c - (ulong)'0';
+                            else if (c >= 'A' && c <= 'F')
+                                v |= 10 + (ulong)(c - 'A');
+                            else if (c >= 'a' && c <= 'f')
+                                v |= 10 + (ulong)(c - 'a');
+                            else
+                                goto fail;
+                        }
+                        value = new(v);
+                        return true;
+                    }
+                }
+                // Parse as decimal
+                return Value.TryParseReal(s, out value);
+            }
+        }
+    fail:
+        value = default;
+        return false;
+    }
+
+    private char MM_GetChar()
+    {
+        f_SourceMarker.Column++;
+        f_SourceMarker.Pointer++;
+
+        if (f_SourceMarker.Pointer >= f_Source.Length)
+            return f_LastChar = (char)0;
+
+        f_LastChar = f_Source[f_SourceMarker.Pointer];
+        if (f_LastChar == f_NewLineChar)
+        {
+            f_SourceMarker.Column = 1;
+            f_SourceMarker.Line++;
+        }
+        return f_LastChar;
+    }
+
+    private string MM_ExtractString()
+    {
+        StringBuilder sb = new();
+        while (true)
+        {
+            var refPnt = f_SourceMarker;
+            if (MM_GetChar() == '"') break;
+            if (f_LastChar == '\\')
+            {
+
+                var cc = char.ToLower(MM_GetChar());
+                var found = true;
+                switch (cc)
+                {
+                    case 'a': sb.Append('\a'); break;
+                    case 'b': sb.Append('\b'); break;
+                    case 'e': sb.Append((char)0x1B); break;
+                    case 'f': sb.Append('\f'); break;
+                    case 'n': sb.Append('\n'); break;
+                    case 'r': sb.Append('\r'); break;
+                    case 't': sb.Append('\t'); break;
+                    case 'v': sb.Append('\v'); break;
+                    case '\\': sb.Append('\\'); break;
+                    case '\'': sb.Append('\''); break;
+                    case '\"': sb.Append('\"'); break;
+                    case '?': sb.Append('?'); break;
+                    default: found = false; break;
+                }
+                if (!found)
+                {
+                    // Hexcode
+                    var digits = cc switch
+                    {
+                        'x' => 2,
+                        'u' => 4,
+                        _ => throw new BasicException("Unrecognized escape sequence.", refPnt)
+                    };
+                    char c = '\0';
+                    for (int i = 0; i < digits; ++i)
+                    {
+                        cc = MM_GetChar();
+                        c <<= 4;
+                        if (cc >= '0' && cc <= '9')
+                            c |= (char)(cc - '0');
+                        else if (cc >= 'A' && cc <= 'F')
+                            c |= (char)(10 + (cc - 'A'));
+                        else if (cc >= 'a' && cc <= 'f')
+                            c |= (char)(10 + (cc - 'a'));
+                        else
+                            throw new BasicException($"Invalid {digits * 4}-bit character value.", refPnt);
+                    }
+                    sb.Append(c);
+                }
+            }
+            else
+            {
+                sb.Append(f_LastChar);
+            }
+        }
+        return sb.ToString();
+    }
+
+    #endregion
+
+    #region methods
+
+    public void GoTo(Marker marker)
+    {
+        f_SourceMarker = marker;
+    }
+
+    public TokenType GetToken()
+    {
+        var prevMarker = f_SourceMarker;
+
+        // skip white chars
+        while (f_LastChar <= ' ' && f_LastChar != '\0' && f_LastChar != f_NewLineChar)
+        {
+            prevMarker = f_SourceMarker;
+            MM_GetChar();
+        }
+
+        f_TokenMarker = f_SourceMarker;
+
+        if (f_LastChar.IsLetterOrUnderscore())
+        {
+            f_Identifier = f_LastChar.ToString();
+            while (MM_GetChar().IsLetterDigitOrUnderscore())
+                f_Identifier += f_LastChar;
+
+            switch (f_Identifier.ToUpper())
+            {
+                case "PRINT": return TokenType.Print;
+                case "IF": return TokenType.If;
+                case "ENDIF": return TokenType.EndIf;
+                case "THEN": return TokenType.Then;
+                case "ELSE": return TokenType.Else;
+                case "FOR": return TokenType.For;
+                case "TO": return TokenType.To;
+                case "NEXT": return TokenType.Next;
+                case "GOTO": return TokenType.Goto;
+                case "INPUT": return TokenType.Input;
+                case "LET": return TokenType.Let;
+                case "GOSUB": return TokenType.Gosub;
+                case "RETURN": return TokenType.Return;
+                case "END": return TokenType.End;
+                case "OR": return TokenType.Or;
+                case "AND": return TokenType.And;
+                case "NOT": return TokenType.Not;
+                case "ASSERT": return TokenType.Assert;
+                case "REM":
+                    while (f_LastChar != f_NewLineChar && f_LastChar != '\0')
+                        MM_GetChar();
+                    MM_GetChar();
+                    return GetToken();
+                default:
+                    return TokenType.Identifier;
+            }
+        }
+
+        if (f_LastChar.IsDigit())
+        {
+            StringBuilder sb = new();
+            while (true)
+            {
+                sb.Append(f_LastChar);
+                MM_GetChar();
+                if (f_LastChar.IsLetterDigitOrUnderscore())
+                    continue;
+                if (f_LastChar == '.')
+                    continue;
+                break;
+            }
+
+            if (!MM_TryParseReal(sb.ToString(), out var value))
+                throw new BasicException($"\"{sb}\" is not a valid number.", prevMarker);
+            f_Value = value;
+            return TokenType.Value;
+        }
+
+        TokenType tok = TokenType.Unknown;
+        if (f_LastChar == f_NewLineChar)
+        {
+            tok = TokenType.NewLine;
+        }
+        else
+        {
+            switch (f_LastChar)
+            {
+                case ':': tok = TokenType.Colon; break;
+                case ';': tok = TokenType.Semicolon; break;
+                case ',': tok = TokenType.Comma; break;
+                case '=': tok = TokenType.Equal; break;
+                case '+': tok = TokenType.Plus; break;
+                case '-': tok = TokenType.Minus; break;
+                case '/': tok = TokenType.Slash; break;
+                case '*': tok = TokenType.Asterisk; break;
+                case '^': tok = TokenType.Caret; break;
+                case '(': tok = TokenType.LParen; break;
+                case ')': tok = TokenType.RParen; break;
+                case '\'':
+                    // skip comment until new line
+                    while (f_LastChar != f_NewLineChar) MM_GetChar();
+                    MM_GetChar();
+                    return GetToken();
+                case '<':
+                    MM_GetChar();
+                    if (f_LastChar == '>') tok = TokenType.NotEqual;
+                    else if (f_LastChar == '=') tok = TokenType.LessEqual;
+                    else return TokenType.Less;
+                    break;
+                case '>':
+                    MM_GetChar();
+                    if (f_LastChar == '=') tok = TokenType.MoreEqual;
+                    else return TokenType.More;
+                    break;
+                case '"':
+                    f_Value = new Value(MM_ExtractString());
+                    tok = TokenType.Value;
+                    break;
+                case (char)0:
+                    return TokenType.EOF;
+            }
+        }
+
+        MM_GetChar();
+        return tok;
+    }
+
+    #endregion
+}
+
