@@ -231,6 +231,7 @@ internal class Lexer
     public Token GetToken()
     {
         var prevCoords = f_SourceMarker.Prev;
+        var lastCoords = f_SourceMarker.Curr;
 
         // skip white chars
         while (f_LastChar <= ' ' && f_LastChar != '\0' && f_LastChar != f_NewLineChar)
@@ -341,12 +342,12 @@ internal class Lexer
                     MM_GetChar();
                     if (f_LastChar == '>') tok = TokenType.NotEqual;
                     else if (f_LastChar == '=') tok = TokenType.LessEqual;
-                    else return new(TokenType.Less, prevCoords, "<");
+                    else return new(TokenType.Less, lastCoords, "<");
                     break;
                 case '>':
                     MM_GetChar();
                     if (f_LastChar == '=') tok = TokenType.MoreEqual;
-                    else return new(TokenType.More, prevCoords, ">");
+                    else return new(TokenType.More, lastCoords, ">");
                     break;
                 case '"':
                     f_Value = new Value(MM_ExtractString());
@@ -358,7 +359,7 @@ internal class Lexer
         }
 
         MM_GetChar();
-        return new(tok, prevCoords, f_LastChar.ToString());
+        return new(tok, lastCoords, f_LastChar.ToString());
     }
 
     #endregion

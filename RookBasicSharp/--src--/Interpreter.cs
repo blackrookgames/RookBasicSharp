@@ -179,14 +179,14 @@ public class Interpreter
     {
         // Gather operations
         Value value = MM_Primary();
-        List<(Value value, TokenType op)> oppairs = [];
+        List<(Value value, Token op)> oppairs = [];
         int maxPrec = 0;
         while (true)
         {
-            TokenType op = f_LastToken.Type;
+            Token op = f_LastToken;
             oppairs.Add((value, op));
             // Is operator an actual operator?
-            if (!PRECEDENS.TryGetValue(op, out var prec)) break;
+            if (!PRECEDENS.TryGetValue(op.Type, out var prec)) break;
             if (maxPrec < prec) maxPrec = prec;
             // Yes! Get right-hand side
             MM_GetNextToken();
@@ -200,9 +200,13 @@ public class Interpreter
             {
                 var prev = oppairs[i - 1];
                 var curr = oppairs[i];
-                if (PRECEDENS[prev.op] == maxPrec)
+                if (PRECEDENS[prev.op.Type] == maxPrec)
                 {
-                    oppairs[i] = (prev.value.BinOp(curr.value, prev.op), curr.op);
+                    try
+                    { value = prev.value.BinOp(curr.value, prev.op.Type); }
+                    catch (BasicException e) when (e.Line <= 0)
+                    { throw new BasicException(e.BaseMessage, prev.op.Location); }
+                    oppairs[i] = (value, curr.op);
                     oppairs.RemoveAt(i - 1);
                 }
                 else
@@ -251,7 +255,7 @@ public class Interpreter
                     f_FunctionContext.Arguments = args;
                     try
                     {  prim = func(f_FunctionContext); }
-                    catch (BasicException e)
+                    catch (BasicException e) when (e.Line <= 0)
                     { throw new BasicException(e.BaseMessage, location); }
                 }
                 // No!
@@ -274,13 +278,14 @@ public class Interpreter
         {
             // unary operator
             // '-' | '+' primary
-            TokenType op = f_LastToken.Type;
+            var op = f_LastToken.Type;
+            var location = f_LastToken.Location;
             MM_GetNextToken();
             // Perform operation
             try
             { prim = MM_Primary().UnaryOp(op); }
-            catch (BasicException e)
-            { throw new BasicException(e.BaseMessage, f_LastToken.Location); }
+            catch (BasicException e) when (e.Line <= 0)
+            { throw new BasicException(e.BaseMessage, location); }
         }
         else
         {
