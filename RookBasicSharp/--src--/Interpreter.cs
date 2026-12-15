@@ -175,26 +175,45 @@ public class Interpreter
         return f_LastToken;
     }
 
-    private Value MM_Expr(int min = 0)
+    private Value MM_Expr(int min = -1)
     {
-        Value lhs = MM_Primary();
-
+        // Gather operations
+        Value value = MM_Primary();
+        List<(Value value, TokenType op)> oppairs = [];
+        int maxPrec = 0;
         while (true)
         {
-            if (!PRECEDENS.TryGetValue(f_LastToken.Type, out var preceden))
-                break;
-            if (preceden < min)
-                break;
             TokenType op = f_LastToken.Type;
-            int prec = PRECEDENS[f_LastToken.Type]; // Operator Precedence
-            int assoc = 0; // 0 left, 1 right; Operator associativity
-            int nextmin = assoc == 0 ? prec : prec + 1;
+            oppairs.Add((value, op));
+            // Is operator an actual operator?
+            if (!PRECEDENS.TryGetValue(op, out var prec)) break;
+            if (maxPrec < prec) maxPrec = prec;
+            // Yes! Get right-hand side
             MM_GetNextToken();
-            Value rhs = MM_Expr(nextmin);
-            lhs = lhs.BinOp(rhs, op);
+            value = MM_Primary();
         }
-
-        return lhs;
+        // Solve
+        while (maxPrec >= 0)
+        {
+            int i = 1;
+            while (i < oppairs.Count)
+            {
+                var prev = oppairs[i - 1];
+                var curr = oppairs[i];
+                if (PRECEDENS[prev.op] == maxPrec)
+                {
+                    oppairs[i] = (prev.value.BinOp(curr.value, prev.op), curr.op);
+                    oppairs.RemoveAt(i - 1);
+                }
+                else
+                {
+                    ++i;
+                }
+            }
+            --maxPrec;
+        }
+        // Success!!!
+        return oppairs[0].value;
     }
 
     private Value MM_Primary()
@@ -215,7 +234,8 @@ public class Interpreter
                 // No! Is it a function?
                 if (f_Functions.TryGet(f_LastToken.Operand, out var func))
                 {
-                    string name = f_LastToken.Operand;
+                    var name = f_LastToken.Operand;
+                    var location = f_LastToken.Location;
                     List<Value> args = [];
                     MM_GetNextToken();
                     MM_Match(TokenType.LParen);
@@ -229,7 +249,10 @@ public class Interpreter
                     }
 
                     f_FunctionContext.Arguments = args;
-                    prim = func(f_FunctionContext);
+                    try
+                    {  prim = func(f_FunctionContext); }
+                    catch (BasicException e)
+                    { throw new BasicException(e.BaseMessage, location); }
                 }
                 // No!
                 else
@@ -253,7 +276,11 @@ public class Interpreter
             // '-' | '+' primary
             TokenType op = f_LastToken.Type;
             MM_GetNextToken();
-            prim = MM_Primary().UnaryOp(op);
+            // Perform operation
+            try
+            { prim = MM_Primary().UnaryOp(op); }
+            catch (BasicException e)
+            { throw new BasicException(e.BaseMessage, f_LastToken.Location); }
         }
         else
         {
@@ -364,7 +391,7 @@ public class Interpreter
     private void MM_St_If(Token keyword)
     {
         // check if argument is equal to 0
-        bool result = (MM_Expr().BinOp(new Value(0), TokenType.Equal).Real == 1);
+        bool result = (bool)MM_Expr().BinOp(new Value(0), TokenType.Equal);
 
         MM_Match(TokenType.Then);
         MM_GetNextToken();
@@ -481,7 +508,7 @@ public class Interpreter
         MM_GetNextToken();
         v = MM_Expr();
 
-        if (f_Variables[var].BinOp(v, TokenType.More).Real == 1)
+        if ((bool)f_Variables[var].BinOp(v, TokenType.More))
         {
             while (true)
             {

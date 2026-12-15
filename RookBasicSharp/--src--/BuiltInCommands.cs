@@ -18,7 +18,7 @@ public static class BuiltInCommands
     public static void Assert(IInterpreterCommandContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        bool success = context.Expression().BinOp(new Value(0), TokenType.Equal).Real != 1;
+        bool success = (bool)context.Expression();
         if (success) return;
         throw new BasicException("Assertion fault.", context.Keyword.Location);
     }

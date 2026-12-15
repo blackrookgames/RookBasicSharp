@@ -19,10 +19,10 @@ namespace test
             FunctionUtil.CheckArgRange(context, max: 2);
             if (context.Arguments.Count > 0)
             {
-                var arg0 = (long)Math.Ceiling(context.Arguments[0].Real);
+                var arg0 = (long)Math.Ceiling(context.Arguments[0].AsReal());
                 if (context.Arguments.Count > 1)
                 {
-                    var arg1 = (long)Math.Ceiling(context.Arguments[1].Real);
+                    var arg1 = (long)Math.Ceiling(context.Arguments[1].AsReal());
                     return new(random.NextInt64(arg0, arg1));
                 }
                 return new(random.NextInt64(arg0));

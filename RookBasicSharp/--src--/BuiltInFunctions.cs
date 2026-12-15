@@ -49,7 +49,7 @@ public static class BuiltInFunctions
     public static Value IsStr(IInterpreterFunctionContext context)
     {
         FunctionUtil.CheckArgCount(context, 1);
-        return new((context.Arguments[0].Type == ValueType.String) ? 1 : 0);
+        return new(context.Arguments[0].Type == ValueType.String);
     }
 
     /// <summary>ISNUM function</summary>
@@ -64,7 +64,37 @@ public static class BuiltInFunctions
     public static Value IsNum(IInterpreterFunctionContext context)
     {
         FunctionUtil.CheckArgCount(context, 1);
-        return new((context.Arguments[0].Type == ValueType.Real) ? 1 : 0);
+        return new(context.Arguments[0].Type == ValueType.Real);
+    }
+
+    /// <summary>ISSTRARR function</summary>
+    /// <param name="context">Function context</param>
+    /// <returns>Whether or not the input is a string</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     <paramref name="context"/> is null
+    /// </exception>
+    /// <exception cref="BasicException">
+    ///     An error occurred
+    /// </exception>
+    public static Value IsStrArr(IInterpreterFunctionContext context)
+    {
+        FunctionUtil.CheckArgCount(context, 1);
+        return new(context.Arguments[0].Type == ValueType.StringArray);
+    }
+
+    /// <summary>ISNUMARR function</summary>
+    /// <param name="context">Function context</param>
+    /// <returns>Whether or not the input is a number</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     <paramref name="context"/> is null
+    /// </exception>
+    /// <exception cref="BasicException">
+    ///     An error occurred
+    /// </exception>
+    public static Value IsNumArr(IInterpreterFunctionContext context)
+    {
+        FunctionUtil.CheckArgCount(context, 1);
+        return new(context.Arguments[0].Type == ValueType.RealArray);
     }
 
     /// <summary>ABS function</summary>
@@ -79,7 +109,7 @@ public static class BuiltInFunctions
     public static Value Abs(IInterpreterFunctionContext context)
     {
         FunctionUtil.CheckArgCount(context, 1);
-        return new Value(Math.Abs(context.Arguments[0].Real));
+        return new Value(Math.Abs(context.Arguments[0].AsReal()));
     }
 
     /// <summary>MIN function</summary>
@@ -94,9 +124,9 @@ public static class BuiltInFunctions
     public static Value Min(IInterpreterFunctionContext context)
     {
         FunctionUtil.CheckArgRange(context, min: 2);
-        decimal min = Math.Min(context.Arguments[0].Real, context.Arguments[1].Real);
+        decimal min = Math.Min(context.Arguments[0].AsReal(), context.Arguments[1].AsReal());
         for (int i = 2; i < context.Arguments.Count; ++i)
-            min = Math.Min(min, context.Arguments[i].Real);
+            min = Math.Min(min, context.Arguments[i].AsReal());
         return new Value(min);
     }
 
@@ -112,9 +142,9 @@ public static class BuiltInFunctions
     public static Value Max(IInterpreterFunctionContext context)
     {
         FunctionUtil.CheckArgRange(context, min: 2);
-        decimal max = Math.Max(context.Arguments[0].Real, context.Arguments[1].Real);
+        decimal max = Math.Max(context.Arguments[0].AsReal(), context.Arguments[1].AsReal());
         for (int i = 2; i < context.Arguments.Count; ++i)
-            max = Math.Max(max, context.Arguments[i].Real);
+            max = Math.Max(max, context.Arguments[i].AsReal());
         return new Value(max);
     }
 
@@ -130,7 +160,7 @@ public static class BuiltInFunctions
     public static Value Not(IInterpreterFunctionContext context)
     {
         FunctionUtil.CheckArgCount(context, 1);
-        return new Value(context.Arguments[0].Real == 0 ? 1 : 0);
+        return new Value(context.Arguments[0].AsReal() == 0 ? 1 : 0);
     }
 
     #endregion
