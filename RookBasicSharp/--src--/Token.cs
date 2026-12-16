@@ -2,16 +2,41 @@
 namespace RookBasicSharp;
 
 /// <summary>Represents a lexical-analysis token</summary>
-/// <param name="type"></param>
-/// <param name="location"></param>
-/// <param name="operand"></param>
-public readonly struct Token(TokenType type, LineColumnCoord location, string operand)
+public readonly struct Token
 {
+    #region init
+
+    /// <summary>Initializer for <see cref="Token"/></summary>
+    /// <param name="type">Type</param>
+    /// <param name="location">Location</param>
+    /// <param name="operand">Operand</param>
+    public Token(TokenType type, LineColumnCoord location, string operand)
+    {
+        f_Type = type;
+        f_Location = location;
+        f_Operand = operand;
+    }
+
+    /// <summary>Initializer for <see cref="Token"/></summary>
+    /// <param name="location">Location</param>
+    /// <param name="operand">Operand</param>
+    /// <param name="value">Value</param>
+    public Token(LineColumnCoord location, string operand, Value value)
+    {
+        f_Type = TokenType.Value;
+        f_Location = location;
+        f_Operand = operand;
+        f_Value = value;
+    }
+
+    #endregion
+
     #region fields
 
-    private readonly TokenType f_Type = type;
-    private readonly LineColumnCoord f_Location = location;
-    private readonly string? f_Operand = operand;
+    private readonly TokenType f_Type;
+    private readonly LineColumnCoord f_Location;
+    private readonly string? f_Operand;
+    private readonly Value f_Value;
 
     #endregion
 
@@ -25,6 +50,12 @@ public readonly struct Token(TokenType type, LineColumnCoord location, string op
 
     /// <summary>Operand</summary>
     public string Operand => f_Operand ?? "";
+
+    /// <summary>
+    ///     Value; meaningless if <see cref="Type"/> 
+    ///     does not equal <see cref="TokenType.Value"/>
+    /// </summary>
+    public Value Value => f_Value;
 
     #endregion
 

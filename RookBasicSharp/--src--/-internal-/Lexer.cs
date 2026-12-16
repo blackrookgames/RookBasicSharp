@@ -1,78 +1,279 @@
 using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace RookBasicSharp;
 
-internal class Lexer
+public class Lexer : IReadOnlyList<Token>
 {
     #region init
 
-    /// <remarks>
-    ///     Assume
-    ///     <br/>- <paramref name="interpreter"/> is not null
-    ///     <br/><br/>
-    ///     Also accessed by <see cref="Interpreter"/>
-    /// </remarks>
-    /// <exception cref="ArgumentNullException">
-    ///     <paramref name="input"/> is null
-    /// </exception>
-    internal Lexer(Interpreter interpreter, string input)
+    public Lexer(Interpreter interpreter, string input)
     {
-        ArgumentNullException.ThrowIfNull(input);
-        f_Interpreter = interpreter;
-        f_NewLineChar = MM_DetermineNLChar(input);
-        f_Source = input;
-        f_SourceMarker = new Marker(-1, new(1, 1), new(0, 0));
-        MM_GetChar();
+        var lines = MM_SplitIntoLines(input);
+        List<Token> tokens = [];
+        for (int y = 0; y < lines.Length; ++y)
+        {
+            string line = lines[y];
+            bool eol = true; // indicates end of physical line is also end of logical line
+            int x = 0;
+            while (x < line.Length)
+            {
+                char c = line[x];
+                // Skip whitespace
+                if (c <= ' ') { ++x; continue; }
+                // Get token coord
+                LineColumnCoord coord = new(y + 1, x + 1);
+                BasicException unexpected(char c, LineColumnCoord cc) =>
+                    new($"Unexpected \'{c}\'", cc);
+                // Is this an identifier or command call?
+                if (c.IsLetterOrUnderscore())
+                {
+                    // Extract ID
+                    var xend = x;
+                    while (xend < line.Length)
+                    {
+                        if (!line[xend].IsLetterDigitOrUnderscore())
+                            break;
+                        ++xend;
+                    }
+                    var identifier = line[x..xend];
+                    string identifierCap = identifier.ToUpper();
+                    // Is it a comment?
+                    if (identifierCap == "REM")
+                    {
+                        x = line.Length;
+                        continue;
+                    }
+                    // No! Make sure a line-continuation symbol has not been given
+                    if (!eol) unexpected(c, coord);
+                    // Is it a command?
+                    if (interpreter.Commands.Exists(identifier))
+                    {
+                        tokens.Add(new(TokenType.Command, coord, identifier));
+                    }
+                    // No!
+                    else
+                    {
+                        var tokenType = identifierCap switch
+                        {
+                            "IF" => TokenType.If,
+                            "ENDIF" => TokenType.EndIf,
+                            "THEN" => TokenType.Then,
+                            "ELSE" => TokenType.Else,
+                            "FOR" => TokenType.For,
+                            "TO" => TokenType.To,
+                            "NEXT" => TokenType.Next,
+                            "GOTO" => TokenType.Goto,
+                            "LET" => TokenType.Let,
+                            "GOSUB" => TokenType.Gosub,
+                            "RETURN" => TokenType.Return,
+                            "END" => TokenType.End,
+                            "OR" => TokenType.Or,
+                            "AND" => TokenType.And,
+                            "NOT" => TokenType.Not,
+                            _ => TokenType.Identifier,
+                        };
+                        tokens.Add(new(tokenType, coord, identifier));
+                    }
+                    // Next
+                    x = xend;
+                    continue;
+                }
+                // No! Is this a comment?
+                if (c == '\'')
+                {
+                    x = line.Length;
+                    continue;
+                }
+                // No! Make sure a line-continuation symbol has not been given
+                if (!eol) unexpected(c, coord);
+                // Is this a number?
+                if (c.IsDigit() || c == '.')
+                {
+                    // Extract digits
+                    var xend = x;
+                    while (xend < line.Length)
+                    {
+                        var cc = line[xend];
+                        if (!cc.IsLetterDigitOrUnderscore() || cc == '.')
+                            break;
+                        ++xend;
+                    }
+                    var digits = line[x..xend];
+                    // Make sure number is valid
+                    if (!MM_TryParseReal(digits, out var value))
+                        throw new BasicException($"{digits} is not a valid number.", coord);
+                    // Add number
+                    tokens.Add(new(coord, digits, value));
+                    // Next
+                    x = xend;
+                    continue;
+                }
+                // No! Is this a string?
+                if (c == '"')
+                {
+                    // Extract string
+                    if (!MM_TryExtractString(line, x + 1, out var xend, out var str))
+                        throw new BasicException(str, new(y + 1, xend + 1));
+                    // Add string
+                    tokens.Add(new(coord, str, new Value(str)));
+                    // Next
+                    x = xend;
+                    continue;
+                }
+                // No! Is this an equality sign?
+                if (c == '=')
+                {
+                    // Skip subsequent equals (so == is interpretted properly)
+                    var xend = x;
+                    while (xend < line.Length && line[xend] == '=') ++xend;
+                    // Add token
+                    tokens.Add(new(TokenType.Equal, coord, line[x..xend]));
+                    // Next
+                    x = xend;
+                    continue;
+                }
+                // No! Is this an greater/less sign?
+                if (c == '<' || c == '>')
+                {
+                    TokenType tokenType;
+                    // Is there an equals sign following?
+                    var xend = x + 1;
+                    if (xend < line.Length && line[xend] == '=')
+                    {
+                        // Skip subsequent equals
+                        while (xend < line.Length && line[xend] == '=') ++xend;
+                        // Set token type
+                        tokenType = (c == '<') ? TokenType.LessEqual : TokenType.MoreEqual;
+                    }
+                    // No!
+                    else
+                    {
+                        tokenType = (c == '<') ? TokenType.Less : TokenType.More;
+                    }
+                    // Add token
+                    tokens.Add(new(tokenType, coord, line[x..xend]));
+                    // Next
+                    x = xend;
+                    continue;
+                }
+                // No! Is this an inequality sign?
+                if (c == '!')
+                {
+                    // Make sure there is an equals sign following?
+                    var xend = x + 1;
+                    if (!(xend < line.Length && line[xend] == '='))
+                        throw unexpected(line[xend], new(y, xend));
+                    // Skip subsequent equals
+                    while (xend < line.Length && line[xend] == '=')
+                        ++xend;
+                    // Add token
+                    tokens.Add(new(TokenType.NotEqual, coord, line[x..xend]));
+                    // Next
+                    x = xend;
+                    continue;
+                }
+                // No! Is this a line continuation?
+                if (c == '\\')
+                {
+                    eol = false;
+                    ++x;
+                    continue;
+                }
+                // No
+                tokens.Add(new(c switch {
+                    ':' => TokenType.Colon,
+                    ';' => TokenType.Semicolon,
+                    ',' => TokenType.Comma,
+                    '=' => TokenType.Equal,
+                    '+' => TokenType.Plus,
+                    '-' => TokenType.Minus,
+                    '/' => TokenType.Slash,
+                    '*' => TokenType.Asterisk,
+                    '^' => TokenType.Caret,
+                    '(' => TokenType.LParen,
+                    ')' => TokenType.RParen,
+                    _ => throw unexpected(c, coord)
+                }, coord, c.ToString()));
+                ++x;
+            }
+            // Add EOL token
+            if (eol) tokens.Add(new(TokenType.NewLine, new(y + 1, x + 1), ""));
+        }
+        // Make sure last token is EOL
+        if (tokens.Count == 0 || tokens[^1].Type != TokenType.NewLine)
+            tokens.Add(new(TokenType.NewLine, new(lines.Length + 1, 1), ""));
+        // Success!!!
+        f_Tokens = tokens;
+        f_CurrentIndex = 0;
+        f_Current = f_Tokens[0];
+        
     }
 
     #endregion
 
     #region fields
 
-    private readonly Interpreter f_Interpreter;
-
-    private readonly char f_NewLineChar;
-    private readonly string f_Source;
-    private Marker f_SourceMarker; // current position in source string
-    private char f_LastChar;
-
-    private Marker f_TokenMarker = default;
-    private string f_Identifier = "";
-    private Value f_Value = default;
+    private readonly IReadOnlyList<Token> f_Tokens;
+    private int f_CurrentIndex;
+    private Token f_Current;
 
     #endregion
 
     #region properties
 
-    /// <summary>Token marker</summary>
-    public Marker TokenMarker => f_TokenMarker;
-    
-    /// <summary>Last encountered identifier</summary>
-    public string Identifier => f_Identifier;
+    /// <summary>Index of current token</summary>
+    public int CurrentIndex => f_CurrentIndex;
 
-    /// <summary>Last number or string</summary>
-    public Value Value => f_Value;
+    /// <summary>Current token</summary>
+    public Token Current => f_Current;
 
     #endregion
 
     #region private methods
 
-    private static char MM_DetermineNLChar(string? input)
+    private static string[] MM_SplitIntoLines(string input,
+        [CallerArgumentExpression(nameof(input))] string? inputParam = null)
     {
-        int lf = 0;
-        int cr = 0;
-        if (input is not null)
+        try
         {
-            foreach (char c in input)
+            List<string> lines = [];
+            StringBuilder sb = new();
+            int pos = 0;
+            while (pos < input.Length)
             {
+                char c = input[pos];
                 if (c == '\n')
-                    ++lf;
-                else if (c == '\r')
-                    ++cr;
+                {
+                    lines.Add(sb.ToString());
+                    sb.Clear();
+                    ++pos;
+                    if (pos < input.Length && input[pos] == '\r')
+                        ++pos;
+                    continue;
+                }
+                if (c == '\r')
+                {
+                    lines.Add(sb.ToString());
+                    sb.Clear();
+                    ++pos;
+                    if (pos < input.Length && input[pos] == '\n')
+                        ++pos;
+                    continue;
+                }
+                sb.Append(c);
+                ++pos;
             }
+            lines.Add(sb.ToString());
+            return [..lines];
         }
-        return (cr > lf) ? '\r' : '\n';
+        catch when (input is null)
+        { throw new ArgumentNullException(inputParam); }
     }
 
     private static bool MM_TryParseReal(string? s, out Value value)
@@ -141,33 +342,37 @@ internal class Lexer
         return false;
     }
 
-    private char MM_GetChar()
+    /// <param name="end">Ending index of extraction (or index of extraction failure)</param>
+    /// <param name="result">Extracted string (or error message if extraction failed)</param>
+    /// <remarks>
+    ///     Assume
+    ///     <br/>- <paramref name="s"/> is not null
+    ///     <br/>- <paramref name="beg"/> &gt;= 0
+    ///     <br/>- <paramref name="beg"/> &lt;= <paramref name="s"/>.Length
+    /// </remarks>
+    private static bool MM_TryExtractString(string s, int beg, out int end, out string result)
     {
-        f_SourceMarker.Prev = f_SourceMarker.Curr;
-        
-        f_SourceMarker.Curr = new(f_SourceMarker.Curr.Line, f_SourceMarker.Curr.Column + 1);
-        ++f_SourceMarker.Pointer;
-
-        if (f_SourceMarker.Pointer >= f_Source.Length)
-            return f_LastChar = (char)0;
-
-        f_LastChar = f_Source[f_SourceMarker.Pointer];
-        if (f_LastChar == f_NewLineChar)
-            f_SourceMarker.Curr = new(f_SourceMarker.Curr.Line + 1, 1);
-        return f_LastChar;
-    }
-
-    private string MM_ExtractString()
-    {
-        StringBuilder sb = new();
-        while (true)
+        static bool error(string message, out string msgvar)
         {
-            var refPnt = f_SourceMarker.Curr;
-            if (MM_GetChar() == '"') break;
-            if (f_LastChar == '\\')
+            msgvar = message;
+            return false;
+        }
+        StringBuilder sb = new();
+        end = beg;
+        while (end < s.Length)
+        {
+            var thisChar = s[end];
+            if (thisChar == '"')
             {
-
-                var cc = char.ToLower(MM_GetChar());
+                ++end;
+                break;
+            }
+            if (thisChar == '\\')
+            {
+                var seqBeg = end;
+                if (++end == s.Length)
+                    return error("Unexpected end of string.", out result);
+                var cc = char.ToLower(s[end++]);
                 var found = true;
                 switch (cc)
                 {
@@ -188,179 +393,156 @@ internal class Lexer
                 if (!found)
                 {
                     // Hexcode
-                    var digits = cc switch
+                    int digits;
+                    switch (cc)
                     {
-                        'x' => 2,
-                        'u' => 4,
-                        _ => throw new BasicException("Unrecognized escape sequence.", refPnt)
-                    };
+                        case 'x':
+                            digits = 2;
+                            break;
+                        case 'u':
+                            digits = 4;
+                            break;
+                        default:
+                            end = seqBeg;
+                            return error("Unrecognized escape sequence.", out result);
+                    }
+                    // Make sure there's room
+                    if ((end + digits) > s.Length)
+                    {
+                        end = s.Length;
+                        return error("Unexpected end of string.", out result);
+                    }
+                    // Extract character code
                     char c = '\0';
                     for (int i = 0; i < digits; ++i)
                     {
-                        cc = MM_GetChar();
+                        cc = s[end++];
                         c <<= 4;
                         if (cc >= '0' && cc <= '9')
+                        {
                             c |= (char)(cc - '0');
+                        }
                         else if (cc >= 'A' && cc <= 'F')
+                        {
                             c |= (char)(10 + (cc - 'A'));
+                        }
                         else if (cc >= 'a' && cc <= 'f')
+                        {
                             c |= (char)(10 + (cc - 'a'));
+                        }
                         else
-                            throw new BasicException($"Invalid {digits * 4}-bit character value.", refPnt);
+                        {
+                            end = seqBeg;
+                            return error($"Invalid {digits * 4}-bit character value.", out result);
+                        }
                     }
                     sb.Append(c);
                 }
             }
             else
             {
-                sb.Append(f_LastChar);
+                sb.Append(thisChar);
+                ++end;
             }
         }
-        return sb.ToString();
+        result = sb.ToString();
+        return true;
     }
 
     #endregion
 
     #region methods
 
-    public void GoTo(Marker marker)
+    /// <summary>Gets the index of the token with the specified line/column coordinates</summary>
+    /// <param name="coord">Line/column coordinates</param>
+    /// <returns>
+    ///     Index of the token with the specified line/column coordinates 
+    ///     (or -1 if no token with the specified coordinates could be found)
+    /// </returns>
+    public int IndexOf(LineColumnCoord coord)
     {
-        f_SourceMarker = marker;
+        // Binary search (since the list is in order)
+        int beg = 0;
+        int end = f_Tokens.Count;
+        while (beg < end)
+        {
+            int mid = (beg + end) / 2;
+            var token = f_Tokens[mid];
+            if (token.Location == coord)
+                return mid;
+            if (token.Location < coord)
+                beg = mid + 1;
+            else
+                end = mid;
+        }
+        return -1;
     }
 
-    public Token GetToken()
+    /// <summary>Moves to the next token</summary>
+    /// <exception cref="BasicException">
+    ///     Unexpected end of code
+    /// </exception>
+    public void Next()
     {
-        var prevCoords = f_SourceMarker.Prev;
-        var lastCoords = f_SourceMarker.Curr;
-
-        // skip white chars
-        while (f_LastChar <= ' ' && f_LastChar != '\0' && f_LastChar != f_NewLineChar)
-        {
-            prevCoords = f_SourceMarker.Prev;
-            MM_GetChar();
-        }
-
-        f_TokenMarker = f_SourceMarker;
-
-        if (f_LastChar.IsLetterOrUnderscore())
-        {
-            f_Identifier = f_LastChar.ToString();
-            while (MM_GetChar().IsLetterDigitOrUnderscore())
-                f_Identifier += f_LastChar;
-
-            if (f_Interpreter.Commands.Exists(f_Identifier))
-                return new(TokenType.Command, prevCoords, f_Identifier);
-
-            switch (f_Identifier.ToUpper())
-            {
-                case "IF":
-                    return new(TokenType.If, prevCoords, f_Identifier);
-                case "ENDIF":
-                    return new(TokenType.EndIf, prevCoords, f_Identifier);
-                case "THEN":
-                    return new(TokenType.Then, prevCoords, f_Identifier);
-                case "ELSE":
-                    return new(TokenType.Else, prevCoords, f_Identifier);
-                case "FOR":
-                    return new(TokenType.For, prevCoords, f_Identifier);
-                case "TO":
-                    return new(TokenType.To, prevCoords, f_Identifier);
-                case "NEXT":
-                    return new(TokenType.Next, prevCoords, f_Identifier);
-                case "GOTO":
-                    return new(TokenType.Goto, prevCoords, f_Identifier);
-                case "LET":
-                    return new(TokenType.Let, prevCoords, f_Identifier);
-                case "GOSUB":
-                    return new(TokenType.Gosub, prevCoords, f_Identifier);
-                case "RETURN":
-                    return new(TokenType.Return, prevCoords, f_Identifier);
-                case "END":
-                    return new(TokenType.End, prevCoords, f_Identifier);
-                case "OR":
-                    return new(TokenType.Or, prevCoords, f_Identifier);
-                case "AND":
-                    return new(TokenType.And, prevCoords, f_Identifier);
-                case "NOT":
-                    return new(TokenType.Not, prevCoords, f_Identifier);
-                case "REM":
-                    while (f_LastChar != f_NewLineChar && f_LastChar != '\0')
-                        MM_GetChar();
-                    MM_GetChar();
-                    return GetToken();
-                default:
-                    return new(TokenType.Identifier, prevCoords, f_Identifier);
-            }
-        }
-
-        if (f_LastChar.IsDigit())
-        {
-            StringBuilder sb = new();
-            while (true)
-            {
-                sb.Append(f_LastChar);
-                MM_GetChar();
-                if (f_LastChar.IsLetterDigitOrUnderscore())
-                    continue;
-                if (f_LastChar == '.')
-                    continue;
-                break;
-            }
-
-            if (!MM_TryParseReal(sb.ToString(), out var value))
-                throw new BasicException($"\"{sb}\" is not a valid number.", prevCoords);
-            f_Value = value;
-            return new(TokenType.Value, prevCoords, sb.ToString());
-        }
-
-        TokenType tok = TokenType.Unknown;
-        if (f_LastChar == f_NewLineChar)
-        {
-            tok = TokenType.NewLine;
-        }
-        else
-        {
-            switch (f_LastChar)
-            {
-                case ':': tok = TokenType.Colon; break;
-                case ';': tok = TokenType.Semicolon; break;
-                case ',': tok = TokenType.Comma; break;
-                case '=': tok = TokenType.Equal; break;
-                case '+': tok = TokenType.Plus; break;
-                case '-': tok = TokenType.Minus; break;
-                case '/': tok = TokenType.Slash; break;
-                case '*': tok = TokenType.Asterisk; break;
-                case '^': tok = TokenType.Caret; break;
-                case '(': tok = TokenType.LParen; break;
-                case ')': tok = TokenType.RParen; break;
-                case '\'':
-                    // skip comment until new line
-                    while (f_LastChar != f_NewLineChar) MM_GetChar();
-                    MM_GetChar();
-                    return GetToken();
-                case '<':
-                    MM_GetChar();
-                    if (f_LastChar == '>') tok = TokenType.NotEqual;
-                    else if (f_LastChar == '=') tok = TokenType.LessEqual;
-                    else return new(TokenType.Less, lastCoords, "<");
-                    break;
-                case '>':
-                    MM_GetChar();
-                    if (f_LastChar == '=') tok = TokenType.MoreEqual;
-                    else return new(TokenType.More, lastCoords, ">");
-                    break;
-                case '"':
-                    f_Value = new Value(MM_ExtractString());
-                    tok = TokenType.Value;
-                    break;
-                case (char)0:
-                    return new(TokenType.EOF, prevCoords, "");
-            }
-        }
-
-        MM_GetChar();
-        return new(tok, lastCoords, f_LastChar.ToString());
+        if ((f_CurrentIndex + 1) >= f_Tokens.Count)
+            throw new BasicException("Unexpected end of code.", f_Current.Location);
+        f_Current = f_Tokens[++f_CurrentIndex];
     }
+
+    /// <summary>Moves to the previous token</summary>
+    /// <exception cref="BasicException">
+    ///     Already at first token
+    /// </exception>
+    public void Prev()
+    {
+        if (f_CurrentIndex <= 0)
+            throw new BasicException("Already at first token.", f_Current.Location);
+        f_Current = f_Tokens[--f_CurrentIndex];
+    }
+
+    /// <summary>Moves to the token at the specified line/column coordinates</summary>
+    /// <param name="lineCol">Line/column coordinates</param>
+    /// <exception cref="BasicException">
+    ///     No token found at the specified coordinates
+    /// </exception>
+    public void Goto(LineColumnCoord lineCol)
+    {
+        var index = IndexOf(lineCol);
+        if (index < 0)
+            throw new BasicException("Could not find a token at the specified line and column.");
+        f_CurrentIndex = index;
+        f_Current = f_Tokens[f_CurrentIndex];
+    }
+
+    #endregion
+
+    #region IReadOnlyList
+
+    /// <summary>Gets the token at the specified index</summary>
+    /// <param name="index">Index of token</param>
+    /// <returns>Token at the specified index</returns>
+    /// <exception cref="IndexOutOfRangeException">
+    ///     <paramref name="index"/> is out of range
+    /// </exception>
+    public Token this[int index]
+    {
+        get
+        {
+            try
+            { return f_Tokens[index]; }
+            catch when (index < 0 || index >= f_Tokens.Count)
+            { throw new IndexOutOfRangeException(); }
+        }
+    }
+
+    /// <summary>Number of tokens</summary>
+    public int Count => f_Tokens.Count;
+
+    /// <summary>Gets an enumerator thru the tokens</summary>
+    /// <returns>Enumerator thru the tokens</returns>
+    public IEnumerator<Token> GetEnumerator() => f_Tokens.GetEnumerator();
+
+    IEnumerator IEnumerable.GetEnumerator() => f_Tokens.GetEnumerator();
 
     #endregion
 }

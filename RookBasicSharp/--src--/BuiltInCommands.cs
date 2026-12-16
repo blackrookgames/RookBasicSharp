@@ -38,7 +38,7 @@ public static class BuiltInCommands
         while (!context.LastToken.IsEOLOrColon())
         {
             // Is this a semicolon
-            if (context.LastToken.Type == TokenType.Semicolon)
+            if (context.LastToken.Type == OldTokenType.Semicolon)
             {
                 context.GetNextToken();
                 if (context.LastToken.IsEOLOrColon())
@@ -48,7 +48,7 @@ public static class BuiltInCommands
                 }
             }
             // No! Is this a comma
-            else if (context.LastToken.Type == TokenType.Comma)
+            else if (context.LastToken.Type == OldTokenType.Comma)
             {
                 context.GetNextToken();
                 context.OutStream.Write('\t');
@@ -76,7 +76,7 @@ public static class BuiltInCommands
         ArgumentNullException.ThrowIfNull(context);
         while (true)
         {
-            context.Match(TokenType.Identifier);
+            context.Match(OldTokenType.Identifier);
             context.Variables.Set(context.LastToken.Operand, new Value());
             string? input = context.InStream.ReadLine();
 
@@ -87,7 +87,7 @@ public static class BuiltInCommands
                 context.Variables.Set(context.LastToken.Operand, new Value($"{input}"));
 
             context.GetNextToken();
-            if (context.LastToken.Type != TokenType.Comma) break;
+            if (context.LastToken.Type != OldTokenType.Comma) break;
             context.GetNextToken();
         }
     }

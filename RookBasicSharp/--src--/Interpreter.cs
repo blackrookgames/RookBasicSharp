@@ -22,12 +22,12 @@ public class Interpreter
         public TextWriter OutStream => f_Interpreter.f_OutStream;
         public InterpreterVariableCollection Variables => f_Interpreter.f_Variables;
         public InterpreterCommandCollection Commands => f_Interpreter.f_Commands;
-        public Token LastToken => f_Interpreter.f_LastToken;
-        public Token PrevToken => f_Interpreter.f_PrevToken;
-        public Token Keyword { get; set; }
+        public OldToken LastToken => f_Interpreter.f_LastToken;
+        public OldToken PrevToken => f_Interpreter.f_PrevToken;
+        public OldToken Keyword { get; set; }
 
-        public void Match(TokenType type) => f_Interpreter.MM_Match(type);
-        public Token GetNextToken() => f_Interpreter.MM_GetNextToken();
+        public void Match(OldTokenType type) => f_Interpreter.MM_Match(type);
+        public OldToken GetNextToken() => f_Interpreter.MM_GetNextToken();
         public Value Expression() => f_Interpreter.MM_Expr();
     }
 
@@ -65,7 +65,7 @@ public class Interpreter
             f_FunctionContext = new(this);
             f_InStream = (inStream is null) ? Console.In : inStream;
             f_OutStream = (outStream is null) ? Console.Out : outStream;
-            f_Lex = new Lexer(this, input);
+            f_Lex = new OldLexer(this, input);
             f_Variables = new(this);
             f_Labels = [];
             f_Loops = [];
@@ -96,15 +96,15 @@ public class Interpreter
 
     #region const
 
-    private static readonly ImmutableDictionary<TokenType, int> PRECEDENS = 
-        new Dictionary<TokenType, int>() {
-            { TokenType.Or, 0 }, { TokenType.And, 0 },
-            { TokenType.Equal, 1 }, { TokenType.NotEqual, 1 },
-            { TokenType.Less, 1 }, { TokenType.More, 1 },
-            { TokenType.LessEqual, 1 },  { TokenType.MoreEqual, 1 },
-            { TokenType.Plus, 2 }, { TokenType.Minus, 2 },
-            { TokenType.Asterisk, 3 }, {TokenType.Slash, 3 },
-            { TokenType.Caret, 4 }
+    private static readonly ImmutableDictionary<OldTokenType, int> PRECEDENS = 
+        new Dictionary<OldTokenType, int>() {
+            { OldTokenType.Or, 0 }, { OldTokenType.And, 0 },
+            { OldTokenType.Equal, 1 }, { OldTokenType.NotEqual, 1 },
+            { OldTokenType.Less, 1 }, { OldTokenType.More, 1 },
+            { OldTokenType.LessEqual, 1 },  { OldTokenType.MoreEqual, 1 },
+            { OldTokenType.Plus, 2 }, { OldTokenType.Minus, 2 },
+            { OldTokenType.Asterisk, 3 }, {OldTokenType.Slash, 3 },
+            { OldTokenType.Caret, 4 }
         }.ToImmutableDictionary();
 
     #endregion
@@ -117,9 +117,9 @@ public class Interpreter
     private readonly TextReader f_InStream;
     private readonly TextWriter f_OutStream;
 
-    private readonly Lexer f_Lex;
-    private Token f_PrevToken; // token before last one
-    private Token f_LastToken; // last seen token
+    private readonly OldLexer f_Lex;
+    private OldToken f_PrevToken; // token before last one
+    private OldToken f_LastToken; // last seen token
 
     private readonly InterpreterVariableCollection f_Variables;
     private readonly Dictionary<string, Marker> f_Labels; // already seen labels 
@@ -157,14 +157,14 @@ public class Interpreter
 
     #region private methods
 
-    private void MM_Match(TokenType tok)
+    private void MM_Match(OldTokenType tok)
     {
         // check if current token is what we expect it to be
         if (f_LastToken.Type == tok) return;
         throw new BasicException($"Expected {tok} got {f_LastToken}.", f_LastToken.Location);
     }
 
-    private Token MM_GetNextToken()
+    private OldToken MM_GetNextToken()
     {
         f_PrevToken = f_LastToken;
         f_LastToken = f_Lex.GetToken();
@@ -179,11 +179,11 @@ public class Interpreter
     {
         // Gather operations
         Value value = MM_Primary();
-        List<(Value value, Token op)> oppairs = [];
+        List<(Value value, OldToken op)> oppairs = [];
         int maxPrec = 0;
         while (true)
         {
-            Token op = f_LastToken;
+            OldToken op = f_LastToken;
             oppairs.Add((value, op));
             // Is operator an actual operator?
             if (!PRECEDENS.TryGetValue(op.Type, out var prec)) break;
@@ -224,13 +224,13 @@ public class Interpreter
     {
         Value prim = Value.Zero;
 
-        if (f_LastToken.Type == TokenType.Value)
+        if (f_LastToken.Type == OldTokenType.Value)
         {
             // number | string
             prim = f_Lex.Value;
             MM_GetNextToken();
         }
-        else if (f_LastToken.Type == TokenType.Identifier)
+        else if (f_LastToken.Type == OldTokenType.Identifier)
         {
             // Is this a variable?
             if (!f_Variables.TryGet(f_LastToken.Operand, out prim))
@@ -242,13 +242,13 @@ public class Interpreter
                     var location = f_LastToken.Location;
                     List<Value> args = [];
                     MM_GetNextToken();
-                    MM_Match(TokenType.LParen);
+                    MM_Match(OldTokenType.LParen);
 
                 start:
-                    if (MM_GetNextToken().Type != TokenType.RParen)
+                    if (MM_GetNextToken().Type != OldTokenType.RParen)
                     {
                         args.Add(MM_Expr());
-                        if (f_LastToken.Type == TokenType.Comma)
+                        if (f_LastToken.Type == OldTokenType.Comma)
                             goto start;
                     }
 
@@ -266,15 +266,15 @@ public class Interpreter
             }
             MM_GetNextToken();
         }
-        else if (f_LastToken.Type == TokenType.LParen)
+        else if (f_LastToken.Type == OldTokenType.LParen)
         {
             // '(' expr ')'
             MM_GetNextToken();
             prim = MM_Expr();
-            MM_Match(TokenType.RParen);
+            MM_Match(OldTokenType.RParen);
             MM_GetNextToken();
         }
-        else if (f_LastToken.Type == TokenType.Plus || f_LastToken.Type == TokenType.Minus || f_LastToken.Type == TokenType.Not)
+        else if (f_LastToken.Type == OldTokenType.Plus || f_LastToken.Type == OldTokenType.Minus || f_LastToken.Type == OldTokenType.Not)
         {
             // unary operator
             // '-' | '+' primary
@@ -298,7 +298,7 @@ public class Interpreter
     private void MM_Line()
     {
         // skip empty new lines
-        while (f_LastToken.Type == TokenType.NewLine) MM_GetNextToken();
+        while (f_LastToken.Type == OldTokenType.NewLine) MM_GetNextToken();
 
         if (f_LastToken.IsEOF())
         {
@@ -315,51 +315,51 @@ public class Interpreter
 
     private void MM_Statment()
     {
-        Token keyword = f_LastToken;
+        OldToken keyword = f_LastToken;
         MM_GetNextToken();
         switch (keyword.Type)
         {
-            case TokenType.Command:
+            case OldTokenType.Command:
                 f_CommandContext.Keyword = keyword;
                 f_Commands[keyword.Operand](f_CommandContext);
                 break;
-            case TokenType.Goto:
+            case OldTokenType.Goto:
                 MM_St_Goto(keyword);
                 break;
-            case TokenType.If:
+            case OldTokenType.If:
                 MM_St_If(keyword);
                 break;
-            case TokenType.Else:
+            case OldTokenType.Else:
                 MM_St_Else(keyword);
                 break;
-            case TokenType.EndIf:
+            case OldTokenType.EndIf:
                 break;
-            case TokenType.For:
+            case OldTokenType.For:
                 MM_St_For(keyword);
                 break;
-            case TokenType.Next:
+            case OldTokenType.Next:
                 MM_St_Next(keyword);
                 break;
-            case TokenType.Let:
+            case OldTokenType.Let:
                 MM_St_Let(keyword);
                 break;
-            case TokenType.End:
+            case OldTokenType.End:
                 MM_St_End(keyword);
                 break;
-            case TokenType.Identifier:
-                if (f_LastToken.Type == TokenType.Equal)
+            case OldTokenType.Identifier:
+                if (f_LastToken.Type == OldTokenType.Equal)
                     MM_St_Let(keyword);
-                else if (f_LastToken.Type == TokenType.Colon)
+                else if (f_LastToken.Type == OldTokenType.Colon)
                     MM_St_Label(keyword);
                 else goto default;
                 break;
-            case TokenType.EOF:
+            case OldTokenType.EOF:
                 f_Exit = true;
                 break;
             default:
                 throw new BasicException($"Expect keyword got {keyword.Type}", keyword.Location);
         }
-        if (f_LastToken.Type == TokenType.Colon)
+        if (f_LastToken.Type == OldTokenType.Colon)
         {
             // we can execute more statments in single line if we use ":"
             MM_GetNextToken();
@@ -367,9 +367,9 @@ public class Interpreter
         }
     }
 
-    private void MM_St_Goto(Token keyword)
+    private void MM_St_Goto(OldToken keyword)
     {
-        MM_Match(TokenType.Identifier);
+        MM_Match(OldTokenType.Identifier);
         var name = f_Lex.Identifier;
         var token = f_LastToken;
 
@@ -378,7 +378,7 @@ public class Interpreter
             // if we didn't encaunter required label yet, start to search for it
             while (true)
             {
-                if (MM_GetNextToken().Type == TokenType.Colon && f_PrevToken.Type == TokenType.Identifier)
+                if (MM_GetNextToken().Type == OldTokenType.Colon && f_PrevToken.Type == OldTokenType.Identifier)
                 {
                     if (!f_Labels.ContainsKey(f_Lex.Identifier))
                         f_Labels.Add(f_Lex.Identifier, f_Lex.TokenMarker);
@@ -390,15 +390,15 @@ public class Interpreter
             }
         }
         f_Lex.GoTo(f_Labels[name]);
-        f_LastToken = new(TokenType.NewLine, default, "");
+        f_LastToken = new(OldTokenType.NewLine, default, "");
     }
 
-    private void MM_St_If(Token keyword)
+    private void MM_St_If(OldToken keyword)
     {
         // check if argument is equal to 0
-        bool result = (bool)MM_Expr().BinOp(new Value(0), TokenType.Equal);
+        bool result = (bool)MM_Expr().BinOp(new Value(0), OldTokenType.Equal);
 
-        MM_Match(TokenType.Then);
+        MM_Match(OldTokenType.Then);
         MM_GetNextToken();
 
         if (result)
@@ -407,11 +407,11 @@ public class Interpreter
             int i = f_Ifcounter;
             while (true)
             {
-                if (f_LastToken.Type == TokenType.If)
+                if (f_LastToken.Type == OldTokenType.If)
                 {
                     i++;
                 }
-                else if (f_LastToken.Type == TokenType.Else)
+                else if (f_LastToken.Type == OldTokenType.Else)
                 {
                     if (i == f_Ifcounter)
                     {
@@ -419,7 +419,7 @@ public class Interpreter
                         return;
                     }
                 }
-                else if (f_LastToken.Type == TokenType.EndIf)
+                else if (f_LastToken.Type == OldTokenType.EndIf)
                 {
                     if (i == f_Ifcounter)
                     {
@@ -433,17 +433,17 @@ public class Interpreter
         }
     }
 
-    private void MM_St_Else(Token keyword)
+    private void MM_St_Else(OldToken keyword)
     {
         // skip to matching endif
         int i = f_Ifcounter;
         while (true)
         {
-            if (f_LastToken.Type == TokenType.If)
+            if (f_LastToken.Type == OldTokenType.If)
             {
                 i++;
             }
-            else if (f_LastToken.Type == TokenType.EndIf)
+            else if (f_LastToken.Type == OldTokenType.EndIf)
             {
                 if (i == f_Ifcounter)
                 {
@@ -456,27 +456,27 @@ public class Interpreter
         }
     }
 
-    private void MM_St_Label(Token keyword)
+    private void MM_St_Label(OldToken keyword)
     {
         string name = f_Lex.Identifier;
         if (!f_Labels.ContainsKey(name)) f_Labels.Add(name, f_Lex.TokenMarker);
 
         MM_GetNextToken();
-        MM_Match(TokenType.NewLine);
+        MM_Match(OldTokenType.NewLine);
     }
 
-    private void MM_St_End(Token keyword)
+    private void MM_St_End(OldToken keyword)
     {
         f_Exit = true;
     }
 
-    private void MM_St_Let(Token keyword)
+    private void MM_St_Let(OldToken keyword)
     {
-        if (f_LastToken.Type != TokenType.Equal)
+        if (f_LastToken.Type != OldTokenType.Equal)
         {
-            MM_Match(TokenType.Identifier);
+            MM_Match(OldTokenType.Identifier);
             MM_GetNextToken();
-            MM_Match(TokenType.Equal);
+            MM_Match(OldTokenType.Equal);
         }
 
         string id = f_Lex.Identifier;
@@ -486,13 +486,13 @@ public class Interpreter
         f_Variables.Set(id, MM_Expr());
     }
 
-    private void MM_St_For(Token keyword)
+    private void MM_St_For(OldToken keyword)
     {
-        MM_Match(TokenType.Identifier);
+        MM_Match(OldTokenType.Identifier);
         string var = f_Lex.Identifier;
 
         MM_GetNextToken();
-        MM_Match(TokenType.Equal);
+        MM_Match(OldTokenType.Equal);
 
         MM_GetNextToken();
         Value v = MM_Expr();
@@ -508,38 +508,38 @@ public class Interpreter
             f_Loops.Add(var, f_LineMarker);
         }
 
-        MM_Match(TokenType.To);
+        MM_Match(OldTokenType.To);
 
         MM_GetNextToken();
         v = MM_Expr();
 
-        if ((bool)f_Variables[var].BinOp(v, TokenType.More))
+        if ((bool)f_Variables[var].BinOp(v, OldTokenType.More))
         {
             while (true)
             {
-                while (!(MM_GetNextToken().Type == TokenType.Identifier && f_PrevToken.Type == TokenType.Next)) ;
+                while (!(MM_GetNextToken().Type == OldTokenType.Identifier && f_PrevToken.Type == OldTokenType.Next)) ;
                 if (f_Lex.Identifier == var)
                 {
                     f_Loops.Remove(var);
                     MM_GetNextToken();
-                    MM_Match(TokenType.NewLine);
+                    MM_Match(OldTokenType.NewLine);
                     break;
                 }
             }
         }
     }
 
-    private void MM_St_Next(Token keyword)
+    private void MM_St_Next(OldToken keyword)
     {
         // jump to begining of the "for" loop
-        MM_Match(TokenType.Identifier);
+        MM_Match(OldTokenType.Identifier);
         string var = f_Lex.Identifier;
-        f_Variables.Set(var, f_Variables[var].BinOp(new Value(1), TokenType.Plus));
+        f_Variables.Set(var, f_Variables[var].BinOp(new Value(1), OldTokenType.Plus));
         f_Lex.GoTo(new Marker(
             f_Loops[var].Pointer - 1, 
             new(f_Loops[var].Curr.Line, f_Loops[var].Curr.Column - 1),
             new(f_Loops[var].Curr.Line, f_Loops[var].Curr.Column)));
-        f_LastToken = new(TokenType.NewLine, default, "");
+        f_LastToken = new(OldTokenType.NewLine, default, "");
     }
 
     #endregion

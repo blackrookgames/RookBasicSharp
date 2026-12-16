@@ -47,10 +47,14 @@ namespace test
                 Console.Error.WriteLine(e.Message);
                 return 1;
             }
+            
+
             // Initialize interpreter
             Interpreter basic = new(code);
             basic.Commands.Add("RANDOMIZE", Randomize);
             basic.Functions.Add("RND", Rnd);
+            Lexer lexer = new(basic, code);
+            /*
             // Execute
             try
             {
@@ -61,6 +65,7 @@ namespace test
                 Console.Error.WriteLine(e.Message);
                 return 1;
             }
+            */
             // Success!!!
             return 0;
         }
