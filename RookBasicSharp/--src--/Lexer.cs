@@ -8,11 +8,24 @@ using System.Text;
 
 namespace RookBasicSharp;
 
+/// <summary>Represents a lexical analyzer of raw BASIC code</summary>
 public class Lexer : IReadOnlyList<Token>
 {
     #region init
 
-    public Lexer(Interpreter interpreter, string input)
+    /// <remarks>
+    ///     Assume
+    ///     <br/>- <paramref name="interpreter"/> is not null
+    ///     <br/><br/>
+    ///     Also accessed by <see cref="Interpreter"/>
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">
+    ///     <paramref name="input"/> is null
+    /// </exception>
+    /// <exception cref="BasicException">
+    ///     An analysis error occurred
+    /// </exception>
+    internal Lexer(Interpreter interpreter, string input)
     {
         var lines = MM_SplitIntoLines(input);
         List<Token> tokens = [];
@@ -30,7 +43,7 @@ public class Lexer : IReadOnlyList<Token>
                 LineColumnCoord coord = new(y + 1, x + 1);
                 BasicException unexpected(char c, LineColumnCoord cc) =>
                     new($"Unexpected \'{c}\'", cc);
-                // Is this an identifier or command call?
+                // Is this a keyword, identifier, or command call?
                 if (c.IsLetterOrUnderscore())
                 {
                     // Extract ID
@@ -61,18 +74,21 @@ public class Lexer : IReadOnlyList<Token>
                     {
                         var tokenType = identifierCap switch
                         {
+                            "LET" => TokenType.Let,
+                            "END" => TokenType.End,
+                            "GOTO" => TokenType.Goto,
+                            "GOSUB" => TokenType.Gosub,
+                            "RETURN" => TokenType.Return,
                             "IF" => TokenType.If,
                             "ENDIF" => TokenType.EndIf,
                             "THEN" => TokenType.Then,
                             "ELSE" => TokenType.Else,
                             "FOR" => TokenType.For,
                             "TO" => TokenType.To,
+                            "STEP" => TokenType.Step,
                             "NEXT" => TokenType.Next,
-                            "GOTO" => TokenType.Goto,
-                            "LET" => TokenType.Let,
-                            "GOSUB" => TokenType.Gosub,
-                            "RETURN" => TokenType.Return,
-                            "END" => TokenType.End,
+                            "CONTINUE" => TokenType.Continue,
+                            "BREAK" => TokenType.Break,
                             "OR" => TokenType.Or,
                             "AND" => TokenType.And,
                             "NOT" => TokenType.Not,
@@ -142,20 +158,29 @@ public class Lexer : IReadOnlyList<Token>
                 if (c == '<' || c == '>')
                 {
                     TokenType tokenType;
-                    // Is there an equals sign following?
                     var xend = x + 1;
-                    if (xend < line.Length && line[xend] == '=')
+                    if (xend < line.Length)
                     {
-                        // Skip subsequent equals
-                        while (xend < line.Length && line[xend] == '=') ++xend;
-                        // Set token type
-                        tokenType = (c == '<') ? TokenType.LessEqual : TokenType.MoreEqual;
+                        // Is there an equals sign following?
+                        if (line[xend] == '=')
+                        {
+                            // Skip subsequent equals
+                            while (xend < line.Length && line[xend] == '=') ++xend;
+                            // Set token type
+                            tokenType = (c == '<') ? TokenType.LessEqual : TokenType.MoreEqual;
+                            goto moreLessFound;
+                        }
+                        // No! Is there an opposite sign following?
+                        if (line[xend] == ((c == '<') ? '>' : '<'))
+                        {
+                            ++xend;
+                            // Set token type
+                            tokenType = TokenType.NotEqual;
+                            goto moreLessFound;
+                        }
                     }
-                    // No!
-                    else
-                    {
-                        tokenType = (c == '<') ? TokenType.Less : TokenType.More;
-                    }
+                    tokenType = (c == '<') ? TokenType.Less : TokenType.More;
+                moreLessFound:
                     // Add token
                     tokens.Add(new(tokenType, coord, line[x..xend]));
                     // Next
@@ -478,15 +503,38 @@ public class Lexer : IReadOnlyList<Token>
         return -1;
     }
 
+    /// <summary>Attempts to move to the next token</summary>
+    /// <returns>True if successful; false if already at last token</returns>
+    public bool TryNext()
+    {
+        if ((f_CurrentIndex + 1) < f_Tokens.Count)
+        {
+            f_Current = f_Tokens[++f_CurrentIndex];
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>Attempts to move to the previous token</summary>
+    /// <returns>True if successful; false if already at first token</returns>
+    public bool TryPrev()
+    {
+        if (f_CurrentIndex > 0)
+        {
+            f_Current = f_Tokens[--f_CurrentIndex];
+            return true;
+        }
+        return false;
+    }
+
     /// <summary>Moves to the next token</summary>
     /// <exception cref="BasicException">
     ///     Unexpected end of code
     /// </exception>
     public void Next()
     {
-        if ((f_CurrentIndex + 1) >= f_Tokens.Count)
-            throw new BasicException("Unexpected end of code.", f_Current.Location);
-        f_Current = f_Tokens[++f_CurrentIndex];
+        if (TryNext()) return;
+        throw new BasicException("Unexpected end of code.", f_Current.Location);
     }
 
     /// <summary>Moves to the previous token</summary>
@@ -495,9 +543,8 @@ public class Lexer : IReadOnlyList<Token>
     /// </exception>
     public void Prev()
     {
-        if (f_CurrentIndex <= 0)
-            throw new BasicException("Already at first token.", f_Current.Location);
-        f_Current = f_Tokens[--f_CurrentIndex];
+        if (TryPrev()) return;
+        throw new BasicException("Already at first token.", f_Current.Location);
     }
 
     /// <summary>Moves to the token at the specified line/column coordinates</summary>
@@ -512,6 +559,22 @@ public class Lexer : IReadOnlyList<Token>
             throw new BasicException("Could not find a token at the specified line and column.");
         f_CurrentIndex = index;
         f_Current = f_Tokens[f_CurrentIndex];
+    }
+
+    /// <summary>Moves to the token at the specified index</summary>
+    /// <param name="index">Index of token</param>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///     <paramref name="index"/> is out of range
+    /// </exception>
+    public void Goto(int index)
+    {
+        try
+        { 
+            f_Current = f_Tokens[index];
+            f_CurrentIndex = index;
+        }
+        catch when (index < 0 || index >= f_Tokens.Count)
+        { throw new ArgumentOutOfRangeException(nameof(index)); }
     }
 
     #endregion

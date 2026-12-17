@@ -358,14 +358,14 @@ public readonly struct Value
     /// <exception cref="ArgumentException">
     ///     <paramref name="tok"/> does not indicate a valid unary operator
     /// </exception>
-    public Value UnaryOp(OldTokenType tok)
+    public Value UnaryOp(TokenType tok)
     {
         var ops = f_Ops ?? RealOperators;
         return tok switch
         {
-            OldTokenType.Plus => ops.UnaryPlus(this),
-            OldTokenType.Minus => ops.UnaryMinus(this),
-            OldTokenType.Not => ops.UnaryNot(this),
+            TokenType.Plus => ops.UnaryPlus(this),
+            TokenType.Minus => ops.UnaryMinus(this),
+            TokenType.Not => ops.UnaryNot(this),
             _ => throw new ArgumentException("Unknown unary operator.", nameof(tok)),
         };
     }
@@ -380,24 +380,24 @@ public readonly struct Value
     /// <exception cref="ArgumentException">
     ///     <paramref name="tok"/> does not indicate a valid binary operator
     /// </exception>
-    public Value BinOp(Value other, OldTokenType tok)
+    public Value BinOp(Value other, TokenType tok)
     {
         var ops = f_Ops ?? RealOperators;
         return tok switch
         {
-            OldTokenType.Plus => ops.BinaryAdd(this, other),
-            OldTokenType.Minus => ops.BinarySubtract(this, other),
-            OldTokenType.Asterisk => ops.BinaryMultiply(this, other),
-            OldTokenType.Slash => ops.BinaryDivide(this, other),
-            OldTokenType.Caret => ops.BinaryPower(this, other),
-            OldTokenType.Equal => new(ops.BinaryEqual(this, other)),
-            OldTokenType.NotEqual => new(!ops.BinaryEqual(this, other)),
-            OldTokenType.Less => new(ops.BinaryCompare(this, other) < 0),
-            OldTokenType.More => new(ops.BinaryCompare(this, other) > 0),
-            OldTokenType.LessEqual => new(ops.BinaryCompare(this, other) <= 0),
-            OldTokenType.MoreEqual => new(ops.BinaryCompare(this, other) >= 0),
-            OldTokenType.And => new(ops.BinaryAnd(this, other)),
-            OldTokenType.Or => new(ops.BinaryOr(this, other)),
+            TokenType.Plus => ops.BinaryAdd(this, other),
+            TokenType.Minus => ops.BinarySubtract(this, other),
+            TokenType.Asterisk => ops.BinaryMultiply(this, other),
+            TokenType.Slash => ops.BinaryDivide(this, other),
+            TokenType.Caret => ops.BinaryPower(this, other),
+            TokenType.Equal => new(ops.BinaryEqual(this, other)),
+            TokenType.NotEqual => new(!ops.BinaryEqual(this, other)),
+            TokenType.Less => new(ops.BinaryCompare(this, other) < 0),
+            TokenType.More => new(ops.BinaryCompare(this, other) > 0),
+            TokenType.LessEqual => new(ops.BinaryCompare(this, other) <= 0),
+            TokenType.MoreEqual => new(ops.BinaryCompare(this, other) >= 0),
+            TokenType.And => new(ops.BinaryAnd(this, other)),
+            TokenType.Or => new(ops.BinaryOr(this, other)),
             _ => throw new ArgumentException("Unknown binary operator.", nameof(tok)),
         };
     }

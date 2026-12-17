@@ -14,6 +14,8 @@ namespace test
             random = new((int)(DateTime.UtcNow.Ticks & 0x7FFFFFFF));
         }
 
+        static void SkipRandomize(IInterpreterCommandSkipContext context) { }
+
         static Value Rnd(IInterpreterFunctionContext context)
         {
             FunctionUtil.CheckArgRange(context, max: 2);
@@ -38,6 +40,10 @@ namespace test
                 Console.WriteLine("BasicSharp.Test <path>");
                 return 0;
             }
+            // Initialize interpreter
+            Interpreter basic = new();
+            basic.Commands.Add("RANDOMIZE", Randomize, SkipRandomize);
+            basic.Functions.Add("RND", Rnd);
             // Open file
             string code;
             try
@@ -47,25 +53,16 @@ namespace test
                 Console.Error.WriteLine(e.Message);
                 return 1;
             }
-            
-
-            // Initialize interpreter
-            Interpreter basic = new(code);
-            basic.Commands.Add("RANDOMIZE", Randomize);
-            basic.Functions.Add("RND", Rnd);
-            Lexer lexer = new(basic, code);
-            /*
             // Execute
             try
             {
-                basic.Exec();
+                basic.Execute(code);
             }
             catch (BasicException e)
             {
                 Console.Error.WriteLine(e.Message);
                 return 1;
             }
-            */
             // Success!!!
             return 0;
         }

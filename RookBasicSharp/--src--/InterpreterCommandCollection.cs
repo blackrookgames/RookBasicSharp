@@ -28,7 +28,7 @@ public class InterpreterCommandCollection : IReadOnlyCollection<InterpreterComma
     #region fields
 
     private readonly Interpreter f_Interpreter;
-    private readonly Dictionary<string, InterpreterCommandAction> f_Commands;
+    private readonly Dictionary<string, InterpreterCommand> f_Commands;
 
     #endregion
 
@@ -36,16 +36,6 @@ public class InterpreterCommandCollection : IReadOnlyCollection<InterpreterComma
 
     /// <summary>Interpreter</summary>
     public Interpreter Interpreter => f_Interpreter;
-
-    #endregion
-
-    #region private methods
-
-    private IEnumerator<InterpreterCommand> MM_GetEnumerator()
-    {
-        foreach ((var name, var value) in f_Commands)
-            yield return new(name, value);
-    }
 
     #endregion
 
@@ -85,53 +75,60 @@ public class InterpreterCommandCollection : IReadOnlyCollection<InterpreterComma
         return f_Commands.ContainsKey(name);
     }
 
-    /// <summary>Attempts to get a command action</summary>
+    /// <summary>Attempts to get the command with specified name</summary>
     /// <param name="name">Command name</param>
-    /// <param name="action">Command action</param>
+    /// <param name="command">Retrieved command</param>
     /// <returns>Whether or not successful</returns>
     /// <remarks>Command names are case-insensitive</remarks>
-    public bool TryGet(string? name, [MaybeNullWhen(false)] out InterpreterCommandAction action)
+    public bool TryGet(string? name, [MaybeNullWhen(false)] out InterpreterCommand command)
     {
         if (name is not null)
-            return f_Commands.TryGetValue(name, out action);
-        action = default;
+            return f_Commands.TryGetValue(name, out command);
+        command = default;
         return false;
     }
 
     /// <summary>Attempts to add a command</summary>
     /// <param name="name">Command name</param>
     /// <param name="action">Command action</param>
+    /// <param name="skip">Command skip action</param>
     /// <returns>Whether or not successful</returns>
     /// <remarks>Command names are case-insensitive</remarks>
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="name"/> is null
     ///     <br/>or<br/>
     ///     <paramref name="action"/> is null
+    ///     <br/>or<br/>
+    ///     <paramref name="skip"/> is null
     /// </exception>
-    public bool TryAdd(string name, InterpreterCommandAction action)
+    public bool TryAdd(string name, InterpreterCommandAction action, InterpreterCommandSkip skip)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(action);
-        return f_Commands.TryAdd(name, action);
+        ArgumentNullException.ThrowIfNull(skip);
+        return f_Commands.TryAdd(name, new(name, action, skip));
     }
 
     /// <summary>Adds a command</summary>
     /// <param name="name">Command name</param>
     /// <param name="action">Command action</param>
+    /// <param name="skip">Command skip action</param>
     /// <remarks>Command names are case-insensitive</remarks>
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="name"/> is null
     ///     <br/>or<br/>
     ///     <paramref name="action"/> is null
+    ///     <br/>or<br/>
+    ///     <paramref name="skip"/> is null
     /// </exception>
     /// <exception cref="ArgumentException">
     ///     A command with the same name already exists
     /// </exception>
-    public void Add(string name, InterpreterCommandAction action)
+    public void Add(string name, InterpreterCommandAction action, InterpreterCommandSkip skip)
     {
         try
         {
-            if (TryAdd(name, action))
+            if (TryAdd(name, action, skip))
                 return;
             if (f_Commands.ContainsKey(name))
                 throw new ArgumentException(
@@ -142,6 +139,8 @@ public class InterpreterCommandCollection : IReadOnlyCollection<InterpreterComma
         { throw new ArgumentNullException(nameof(name)); }
         catch when (action is null)
         { throw new ArgumentNullException(nameof(action)); }
+        catch when (skip is null)
+        { throw new ArgumentNullException(nameof(skip)); }
     }
 
     /// <summary>Attempts to remove a command</summary>
@@ -155,14 +154,14 @@ public class InterpreterCommandCollection : IReadOnlyCollection<InterpreterComma
 
     /// <summary>Attempts to remove a command</summary>
     /// <param name="name">Command name</param>
-    /// <param name="action">Command action</param>
+    /// <param name="command">Removed command</param>
     /// <returns>Whether or not successful</returns>
     /// <remarks>Command names are case-insensitive</remarks>
-    public bool Remove(string? name, [MaybeNullWhen(false)] out InterpreterCommandAction action)
+    public bool Remove(string? name, [MaybeNullWhen(false)] out InterpreterCommand command)
     {
         if (name is not null)
-            return f_Commands.Remove(name, out action);
-        action = default;
+            return f_Commands.Remove(name, out command);
+        command = default;
         return false;
     }
 
@@ -176,14 +175,14 @@ public class InterpreterCommandCollection : IReadOnlyCollection<InterpreterComma
 
     #region operators
 
-    /// <summary>Gets a command action</summary>
+    /// <summary>Gets the command with the specified name</summary>
     /// <param name="name">Command name</param>
-    /// <returns>Command action</returns>
+    /// <returns>Retrieved command</returns>
     /// <remarks>Command names are case-insensitive</remarks>
     /// <exception cref="BasicException">
     ///     <paramref name="name"/> does not refer to a command
     /// </exception>
-    public InterpreterCommandAction this[string? name]
+    public InterpreterCommand this[string? name]
     {
         get
         {
@@ -205,9 +204,9 @@ public class InterpreterCommandCollection : IReadOnlyCollection<InterpreterComma
 
     /// <summary>Gets an enumerator thru the commands</summary>
     /// <returns>Enumerator thru the commands</returns>
-    public IEnumerator<InterpreterCommand> GetEnumerator() => MM_GetEnumerator();
+    public IEnumerator<InterpreterCommand> GetEnumerator() => f_Commands.Values.GetEnumerator();
 
-    IEnumerator IEnumerable.GetEnumerator() => MM_GetEnumerator();
+    IEnumerator IEnumerable.GetEnumerator() => f_Commands.Values.GetEnumerator();
 
     #endregion
 }

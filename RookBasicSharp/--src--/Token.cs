@@ -61,20 +61,15 @@ public readonly struct Token
 
     #region methods
 
-    /// <summary>Checks whether or not the token indicates the end of code</summary>
-    /// <returns>Whether or not the token indicates the end of code</returns>
-    public bool IsEOF() => 
-        f_Type == TokenType.EOF;
-    
     /// <summary>Checks whether or not the token indicates the end of a line in code</summary>
     /// <returns>Whether or not the token indicates the end of a line in code</returns>
     public bool IsEOL() => 
-        f_Type == TokenType.EOF || f_Type == TokenType.NewLine;
+        f_Type == TokenType.NewLine;
     
     /// <summary>Checks whether or not the token indicates the end of a line or a colon</summary>
     /// <returns>Whether or not the token indicates the end of a line or a colon</returns>
     public bool IsEOLOrColon() => 
-        f_Type == TokenType.EOF || f_Type == TokenType.NewLine || f_Type == TokenType.Colon;
+        f_Type == TokenType.NewLine || f_Type == TokenType.Colon;
 
     #endregion
 }

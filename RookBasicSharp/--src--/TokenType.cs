@@ -3,26 +3,30 @@ namespace RookBasicSharp;
 
 public enum TokenType
 {
-    Unknown,
-
     Identifier,
     Value,
 
-    //Keywords
+    Rem,
     Command,
+    Let,
+    End,
+
+    Goto,
+    Gosub,
+    Return,
+
     If,
     EndIf,
     Then,
     Else,
+    
     For,
     To,
+    Step,
     Next,
-    Goto,
-    Let,
-    Gosub,
-    Return,
-    Rem,
-    End,
+
+    Continue,
+    Break,
 
     NewLine,
     Colon,
@@ -46,6 +50,4 @@ public enum TokenType
 
     LParen,
     RParen,
-
-    EOF = -1   //End Of File
 }

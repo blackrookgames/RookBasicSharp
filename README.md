@@ -45,10 +45,10 @@ namespace MyApp
         static void Main(string[] args)
         {
             string code = "print \"Hello World\"";
-            Interpreter basic = new Interpreter(code);
+            Interpreter basic = new Interpreter();
             try
             {
-                basic.Exec();
+                basic.Execute(code);
             }
             catch (BasicException e)
             {
