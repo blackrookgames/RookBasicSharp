@@ -214,6 +214,9 @@ internal class InterpreterContext
                 case TokenType.Else:
                     MM_Pre_Else(context);
                     break;
+                case TokenType.ElseIf:
+                    MM_Pre_ElseIf(context);
+                    break;
                 case TokenType.EndIf:
                     MM_Pre_EndIf(context);
                     break;
@@ -396,6 +399,9 @@ internal class InterpreterContext
                 break;
             case TokenType.Else:
                 MM_St_Else();
+                break;
+            case TokenType.ElseIf:
+                MM_St_ElseIf();
                 break;
             case TokenType.EndIf:
                 MM_St_EndIf();
@@ -716,18 +722,34 @@ internal class InterpreterContext
 
     private void MM_St_If()
     {
-        var prev = f_Lexer[f_Lexer.CurrentIndex - 1];
-        // Is condition met?
-        if ((bool)MM_Expression())
+        bool conditionMet()
         {
-            // Skip then token (no need to check; we know it's there)
-            f_Lexer.Next();
+            if ((bool)MM_Expression())
+            {
+                // Skip THEN token (no need to check; we know it's there)
+                f_Lexer.Next();
+                return true;
+            }
+            return false;
         }
-        // No!
-        else
+        var prev = f_Lexer[f_Lexer.CurrentIndex - 1];
+        if (!conditionMet())
         {
-            f_Lexer.Goto(f_Ifs[prev]);
-            f_Lexer.Next();
+            while (true)
+            {
+                f_Lexer.Goto(f_Ifs[prev]);
+                if (f_Lexer.Current.Type == TokenType.ElseIf)
+                {
+                    prev = f_Lexer.Current;
+                    f_Lexer.Next();
+                    if (conditionMet()) break;
+                }
+                else
+                {
+                    f_Lexer.Next();
+                    break;
+                }
+            }
         }
     }
 
@@ -739,11 +761,11 @@ internal class InterpreterContext
     private static void MM_Pre_Else(PreInterpretContext context)
     {
         var prev = context.Lexer[context.Lexer.CurrentIndex - 1];
-        // Make sure last token was an IF
+        // Make sure last token was an IF or ELSEIF
         if (context.IfStack.Count == 0)
             throw MM_Err_Unexpected(prev);
         var ifToken = context.IfStack[^1];
-        if (ifToken.Type != TokenType.If)
+        if (ifToken.Type != TokenType.If && ifToken.Type != TokenType.ElseIf)
             throw MM_Err_Unexpected(prev);
         // Add to ifs
         context.Ifs.Add(ifToken, prev.Location);
@@ -761,17 +783,57 @@ internal class InterpreterContext
 
     #endregion
 
+    #region ElseIf
+
+    /// <remarks>Assume<br/>- <paramref name="context"/> is not null</remarks>
+    private static void MM_Pre_ElseIf(PreInterpretContext context)
+    {
+        var prev = context.Lexer[context.Lexer.CurrentIndex - 1];
+        // Make sure last token was an IF or ELSEIF
+        if (context.IfStack.Count == 0)
+            throw MM_Err_Unexpected(prev);
+        var ifToken = context.IfStack[^1];
+        if (ifToken.Type != TokenType.If && ifToken.Type != TokenType.ElseIf)
+            throw MM_Err_Unexpected(prev);
+        // Add to ifs
+        context.Ifs.Add(ifToken, prev.Location);
+        // Update stack entry
+        context.IfStack[^1] = prev;
+        // Find rest of statement
+        MM_PreExpression(context);
+        MM_PreMatch(context, TokenType.Then);
+        context.Lexer.Next();
+    }
+
+    private void MM_St_ElseIf()
+    {
+        var prev = f_Lexer[f_Lexer.CurrentIndex - 1];
+        // Skip to endif
+        while (true)
+        {
+            f_Lexer.Goto(f_Ifs[prev]);
+            if (f_Lexer.Current.Type == TokenType.EndIf)
+            {
+                f_Lexer.Next();
+                break;
+            }
+            prev = f_Lexer.Current;
+        }
+    }
+
+    #endregion
+
     #region EndIf
 
     /// <remarks>Assume<br/>- <paramref name="context"/> is not null</remarks>
     private static void MM_Pre_EndIf(PreInterpretContext context)
     {
         var prev = context.Lexer[context.Lexer.CurrentIndex - 1];
-        // Make sure last token was an IF or ELSE
+        // Make sure last token was an IF, ELSE, or ELSEIF
         if (context.IfStack.Count == 0)
             throw MM_Err_Unexpected(prev);
         var ifToken = context.IfStack[^1];
-        if (ifToken.Type != TokenType.If && ifToken.Type != TokenType.Else)
+        if (ifToken.Type != TokenType.If && ifToken.Type != TokenType.Else && ifToken.Type != TokenType.ElseIf)
             throw MM_Err_Unexpected(prev);
         // Add to ifs
         context.Ifs.Add(ifToken, prev.Location);

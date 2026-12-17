@@ -19,6 +19,7 @@ public enum TokenType
     EndIf,
     Then,
     Else,
+    ElseIf,
     
     For,
     To,

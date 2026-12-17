@@ -83,6 +83,7 @@ public class Lexer : IReadOnlyList<Token>
                             "ENDIF" => TokenType.EndIf,
                             "THEN" => TokenType.Then,
                             "ELSE" => TokenType.Else,
+                            "ELSEIF" => TokenType.ElseIf,
                             "FOR" => TokenType.For,
                             "TO" => TokenType.To,
                             "STEP" => TokenType.Step,
