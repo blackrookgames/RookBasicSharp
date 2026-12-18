@@ -1,32 +1,48 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 
 namespace RookBasicSharp;
 
 /// <summary>Represents array operators</summary>
-internal abstract class ArrayOperators<TItem> : ValueOperators
+internal abstract class ArrayOperators : ValueOperators
 {
-    #region abstract
-
-    protected abstract string PP_ToString(TItem contentItem);
-
-    #endregion
-
     #region ValueOperators
 
     public override string ToString(Value input)
     {
+        HashSet<Value> arrays = [];
         StringBuilder sb = new();
-        bool notFirst = false;
-        foreach (var item in (IEnumerable<TItem>)input.Content)
+        void writeValue(Value value)
         {
-            if (notFirst)
-                sb.Append(", ");
+            if (value.Type == ValueType.Array)
+            {
+                if (arrays.Add(value))
+                {
+                    bool notFirst = false;
+                    sb.Append("{ ");
+                    foreach (var item in (IEnumerable<Value>)input.Content)
+                    {
+                        if (notFirst)
+                            sb.Append(", ");
+                        else
+                            notFirst = true;
+                        writeValue(item);
+                    }
+                    sb.Append(" }");
+                }
+                else
+                {
+                    sb.Append("ARRAY");
+                }
+            }
             else
-                notFirst = true;
-            PP_ToString(item);
+            {
+                value.ToString();
+            }
         }
+        writeValue(input);
         return sb.ToString();
     }
 

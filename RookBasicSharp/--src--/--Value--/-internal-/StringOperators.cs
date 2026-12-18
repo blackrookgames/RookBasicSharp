@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace RookBasicSharp;
 
@@ -52,6 +54,20 @@ internal class StringOperators : ValueOperators
         if (b.Type == ValueType.String || b.Type == ValueType.Real)
             return a.ToString().CompareTo(b.ToString());
         throw PP_BadBinaryCompare(a, b);
+    }
+
+    public override Value GetIndex(Value input, IReadOnlyList<Value> indexes)
+    {
+        try
+        {
+            PP_AssertDimMatch(input, indexes.Count);
+            var str = input.AsString();
+            var i = OperatorUtil.ConvertToInt(indexes[0]);
+            PP_AssertIndexInRange(i, str.Length - 1);
+            return new(str[i].ToString());
+        }
+        catch when (indexes is null)
+        { throw new ArgumentNullException(nameof(indexes)); }
     }
 
     #endregion

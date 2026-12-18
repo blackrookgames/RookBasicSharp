@@ -28,95 +28,52 @@ public readonly struct Value
     {
         ArgumentNullException.ThrowIfNull(str);
         f_Type = ValueType.String;
+        f_Dims = 1;
         f_Ops = StringOperators;
         f_Content = str;
     }
 
-    /// <summary>Creates a one-dimensional number array</summary>
+    /// <summary>Creates a one-dimensional array</summary>
     /// <param name="list">Underlying list</param>
-    public Value(List<decimal> list)
+    public Value(List<Value> list)
     {
         ArgumentNullException.ThrowIfNull(list);
         f_Dims = 1;
-        f_Type = ValueType.RealArray;
-        f_Ops = RealArrayOperators;
+        f_Type = ValueType.Array;
+        f_Ops = Array1Operators;
         f_Content = list;
     }
 
-    /// <summary>Creates a one-dimensional string array</summary>
-    /// <param name="list">Underlying list</param>
-    public Value(List<string> list)
-    {
-        ArgumentNullException.ThrowIfNull(list);
-        f_Dims = 1;
-        f_Type = ValueType.StringArray;
-        f_Ops = StringArrayOperators;
-        f_Content = list;
-    }
-
-    /// <summary>Creates a two-dimensional number array</summary>
+    /// <summary>Creates a two-dimensional array</summary>
     /// <param name="array">Underlying C# array</param>
-    public Value(decimal[,] array)
+    public Value(Value[,] array)
     {
         ArgumentNullException.ThrowIfNull(array);
         f_Dims = 2;
-        f_Type = ValueType.RealArray;
-        f_Ops = RealArrayOperators;
+        f_Type = ValueType.Array;
+        f_Ops = Array2Operators;
         f_Content = array;
     }
 
-    /// <summary>Creates a two-dimensional string array</summary>
+    /// <summary>Creates a three-dimensional array</summary>
     /// <param name="array">Underlying C# array</param>
-    public Value(string[,] array)
-    {
-        ArgumentNullException.ThrowIfNull(array);
-        f_Dims = 2;
-        f_Type = ValueType.StringArray;
-        f_Ops = StringArrayOperators;
-        f_Content = array;
-    }
-
-    /// <summary>Creates a three-dimensional number array</summary>
-    /// <param name="array">Underlying C# array</param>
-    public Value(decimal[,,] array)
+    public Value(Value[,,] array)
     {
         ArgumentNullException.ThrowIfNull(array);
         f_Dims = 3;
-        f_Type = ValueType.RealArray;
-        f_Ops = RealArrayOperators;
+        f_Type = ValueType.Array;
+        f_Ops = Array3Operators;
         f_Content = array;
     }
 
-    /// <summary>Creates a three-dimensional string array</summary>
+    /// <summary>Creates a four-dimensional array</summary>
     /// <param name="array">Underlying C# array</param>
-    public Value(string[,,] array)
-    {
-        ArgumentNullException.ThrowIfNull(array);
-        f_Dims = 3;
-        f_Type = ValueType.StringArray;
-        f_Ops = StringArrayOperators;
-        f_Content = array;
-    }
-
-    /// <summary>Creates a four-dimensional number array</summary>
-    /// <param name="array">Underlying C# array</param>
-    public Value(decimal[,,,] array)
+    public Value(Value[,,,] array)
     {
         ArgumentNullException.ThrowIfNull(array);
         f_Dims = 4;
-        f_Type = ValueType.RealArray;
-        f_Ops = RealArrayOperators;
-        f_Content = array;
-    }
-
-    /// <summary>Creates a four-dimensional string array</summary>
-    /// <param name="array">Underlying C# array</param>
-    public Value(string[,,,] array)
-    {
-        ArgumentNullException.ThrowIfNull(array);
-        f_Dims = 4;
-        f_Type = ValueType.StringArray;
-        f_Ops = StringArrayOperators;
+        f_Type = ValueType.Array;
+        f_Ops = Array4Operators;
         f_Content = array;
     }
 
@@ -126,14 +83,19 @@ public readonly struct Value
 
     private static readonly ValueOperators RealOperators = new RealOperators();
     private static readonly ValueOperators StringOperators = new StringOperators();
-    private static readonly ValueOperators RealArrayOperators = new RealArrayOperators();
-    private static readonly ValueOperators StringArrayOperators = new StringArrayOperators();
+    private static readonly ValueOperators Array1Operators = new Array1Operators();
+    private static readonly ValueOperators Array2Operators = new Array2Operators();
+    private static readonly ValueOperators Array3Operators = new Array3Operators();
+    private static readonly ValueOperators Array4Operators = new Array4Operators();
 
     /// <summary>A value of zero</summary>
     public static readonly Value Zero = new(0);
 
     /// <summary>A value of one</summary>
     public static readonly Value One = new(1);
+
+    /// <summary>Maximum number of dimensions for an array</summary>
+    public const int MaxDims = 4;
 
     #endregion
 
@@ -153,7 +115,7 @@ public readonly struct Value
 
     /// <summary>
     ///     Number of dimensions; meaningless if <see cref="Type"/> does not equal 
-    ///     <see cref="ValueType.RealArray"/> or <see cref="ValueType.StringArray"/>
+    ///     <see cref="ValueType.Array"/> or <see cref="ValueType.String"/>
     /// </summary>
     public int Dims => f_Dims;
     
@@ -233,108 +195,56 @@ public readonly struct Value
         return (string)f_Content!;
     }
 
-    /// <summary>Casts the content as a number list</summary>
-    /// <returns>Number list</returns>
+    /// <summary>Casts the content as a list</summary>
+    /// <returns>List</returns>
     /// <exception cref="BasicException">
-    ///     <see cref="Type"/> does not equal <see cref="ValueType.RealArray"/>
+    ///     <see cref="Type"/> does not equal <see cref="ValueType.Array"/>
     ///     <br/>or<br/>
     ///     <see cref="Dims"/> does not equal 1
     /// </exception>
-    public List<decimal> AsRealArray()
+    public List<Value> AsArray()
     {
-        MM_ThrowIfWrongType(ValueType.RealArray, 1);
-        return (List<decimal>)f_Content!;
+        MM_ThrowIfWrongType(ValueType.Array, 1);
+        return (List<Value>)f_Content!;
     }
 
-    /// <summary>Casts the content as a string list</summary>
-    /// <returns>String list</returns>
+    /// <summary>Casts the content as a 2-D array</summary>
+    /// <returns>2-D array</returns>
     /// <exception cref="BasicException">
-    ///     <see cref="Type"/> does not equal <see cref="ValueType.StringArray"/>
-    ///     <br/>or<br/>
-    ///     <see cref="Dims"/> does not equal 1
-    /// </exception>
-    public List<string> AsStringArray()
-    {
-        MM_ThrowIfWrongType(ValueType.StringArray, 1);
-        return (List<string>)f_Content!;
-    }
-
-    /// <summary>Casts the content as a 2-D number array</summary>
-    /// <returns>2-D number array</returns>
-    /// <exception cref="BasicException">
-    ///     <see cref="Type"/> does not equal <see cref="ValueType.RealArray"/>
+    ///     <see cref="Type"/> does not equal <see cref="ValueType.Array"/>
     ///     <br/>or<br/>
     ///     <see cref="Dims"/> does not equal 2
     /// </exception>
-    public decimal[,] AsRealArray2()
+    public Value[,] AsArray2()
     {
-        MM_ThrowIfWrongType(ValueType.RealArray, 2);
-        return (decimal[,])f_Content!;
+        MM_ThrowIfWrongType(ValueType.Array, 2);
+        return (Value[,])f_Content!;
     }
 
-    /// <summary>Casts the content as a 2-D string array</summary>
-    /// <returns>2-D string array</returns>
+    /// <summary>Casts the content as a 3-D array</summary>
+    /// <returns>3-D array</returns>
     /// <exception cref="BasicException">
-    ///     <see cref="Type"/> does not equal <see cref="ValueType.StringArray"/>
-    ///     <br/>or<br/>
-    ///     <see cref="Dims"/> does not equal 2
-    /// </exception>
-    public string[,] AsStringArray2()
-    {
-        MM_ThrowIfWrongType(ValueType.StringArray, 2);
-        return (string[,])f_Content!;
-    }
-
-    /// <summary>Casts the content as a 3-D number array</summary>
-    /// <returns>3-D number array</returns>
-    /// <exception cref="BasicException">
-    ///     <see cref="Type"/> does not equal <see cref="ValueType.RealArray"/>
+    ///     <see cref="Type"/> does not equal <see cref="ValueType.Array"/>
     ///     <br/>or<br/>
     ///     <see cref="Dims"/> does not equal 3
     /// </exception>
-    public decimal[,,] AsRealArray3()
+    public Value[,,] AsArray3()
     {
-        MM_ThrowIfWrongType(ValueType.RealArray, 3);
-        return (decimal[,,])f_Content!;
+        MM_ThrowIfWrongType(ValueType.Array, 3);
+        return (Value[,,])f_Content!;
     }
 
-    /// <summary>Casts the content as a 3-D string array</summary>
-    /// <returns>3-D string array</returns>
+    /// <summary>Casts the content as a 4-D array</summary>
+    /// <returns>4-D array</returns>
     /// <exception cref="BasicException">
-    ///     <see cref="Type"/> does not equal <see cref="ValueType.StringArray"/>
-    ///     <br/>or<br/>
-    ///     <see cref="Dims"/> does not equal 3
-    /// </exception>
-    public string[,,] AsStringArray3()
-    {
-        MM_ThrowIfWrongType(ValueType.StringArray, 3);
-        return (string[,,])f_Content!;
-    }
-
-    /// <summary>Casts the content as a 4-D number array</summary>
-    /// <returns>4-D number array</returns>
-    /// <exception cref="BasicException">
-    ///     <see cref="Type"/> does not equal <see cref="ValueType.RealArray"/>
+    ///     <see cref="Type"/> does not equal <see cref="ValueType.Array"/>
     ///     <br/>or<br/>
     ///     <see cref="Dims"/> does not equal 4
     /// </exception>
-    public decimal[,,,] AsRealArray4()
+    public Value[,,,] AsArray4()
     {
-        MM_ThrowIfWrongType(ValueType.RealArray, 4);
-        return (decimal[,,,])f_Content!;
-    }
-
-    /// <summary>Casts the content as a 4-D string array</summary>
-    /// <returns>4-D string array</returns>
-    /// <exception cref="BasicException">
-    ///     <see cref="Type"/> does not equal <see cref="ValueType.StringArray"/>
-    ///     <br/>or<br/>
-    ///     <see cref="Dims"/> does not equal 4
-    /// </exception>
-    public string[,,,] AsStringArray4()
-    {
-        MM_ThrowIfWrongType(ValueType.StringArray, 4);
-        return (string[,,,])f_Content!;
+        MM_ThrowIfWrongType(ValueType.Array, 4);
+        return (Value[,,,])f_Content!;
     }
 
     /// <summary>Converts the value to the specified target type</summary>
@@ -353,7 +263,7 @@ public readonly struct Value
     /// <param name="tok">Operator</param>
     /// <returns>Operation result</returns>
     /// <exception cref="BasicException">
-    ///     The current value is a string
+    ///     Given operation cannot be performed
     /// </exception>
     /// <exception cref="ArgumentException">
     ///     <paramref name="tok"/> does not indicate a valid unary operator
@@ -375,7 +285,7 @@ public readonly struct Value
     /// <param name="tok">Operator</param>
     /// <returns>Operation result</returns>
     /// <exception cref="BasicException">
-    ///     Given operation cannot be performed on strings
+    ///     Given operation cannot be performed
     /// </exception>
     /// <exception cref="ArgumentException">
     ///     <paramref name="tok"/> does not indicate a valid binary operator
@@ -400,6 +310,36 @@ public readonly struct Value
             TokenType.Or => new(ops.BinaryOr(this, other)),
             _ => throw new ArgumentException("Unknown binary operator.", nameof(tok)),
         };
+    }
+
+    /// <summary>Performs a get-index operation</summary>
+    /// <param name="indexes">Indexes</param>
+    /// <returns>Operation result</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     <paramref name="indexes"/> is null
+    /// </exception>
+    /// <exception cref="BasicException">
+    ///     Given operation cannot be performed
+    /// </exception>
+    public Value GetIndex(IReadOnlyList<Value> indexes)
+    {
+        ArgumentNullException.ThrowIfNull(indexes);
+        return (f_Ops ?? RealOperators).GetIndex(this, indexes);
+    }
+
+    /// <summary>Performs a set-index operation</summary>
+    /// <param name="indexes">Indexes</param>
+    /// <param name="value">Value</param>
+    /// <exception cref="ArgumentNullException">
+    ///     <paramref name="indexes"/> is null
+    /// </exception>
+    /// <exception cref="BasicException">
+    ///     Given operation cannot be performed
+    /// </exception>
+    public void SetIndex(IReadOnlyList<Value> indexes, Value value)
+    {
+        ArgumentNullException.ThrowIfNull(indexes);
+        (f_Ops ?? RealOperators).SetIndex(this, indexes, value);
     }
 
     #endregion

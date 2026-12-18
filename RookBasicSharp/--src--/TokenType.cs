@@ -3,12 +3,16 @@ namespace RookBasicSharp;
 
 public enum TokenType
 {
+    Unknown,
+
     Identifier,
     Value,
 
+    Let,
+    Dim,
+
     Rem,
     Command,
-    Let,
     End,
 
     Goto,
@@ -51,4 +55,6 @@ public enum TokenType
 
     LParen,
     RParen,
+    LSqu,
+    RSqu,
 }

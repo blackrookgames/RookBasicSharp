@@ -67,34 +67,19 @@ public static class BuiltInFunctions
         return new(context.Arguments[0].Type == ValueType.Real);
     }
 
-    /// <summary>ISSTRARR function</summary>
+    /// <summary>ISARR function</summary>
     /// <param name="context">Function context</param>
-    /// <returns>Whether or not the input is a string</returns>
+    /// <returns>Whether or not the input is an array</returns>
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="context"/> is null
     /// </exception>
     /// <exception cref="BasicException">
     ///     An error occurred
     /// </exception>
-    public static Value IsStrArr(IInterpreterFunctionContext context)
+    public static Value IsArr(IInterpreterFunctionContext context)
     {
         FunctionUtil.CheckArgCount(context, 1);
-        return new(context.Arguments[0].Type == ValueType.StringArray);
-    }
-
-    /// <summary>ISNUMARR function</summary>
-    /// <param name="context">Function context</param>
-    /// <returns>Whether or not the input is a number</returns>
-    /// <exception cref="ArgumentNullException">
-    ///     <paramref name="context"/> is null
-    /// </exception>
-    /// <exception cref="BasicException">
-    ///     An error occurred
-    /// </exception>
-    public static Value IsNumArr(IInterpreterFunctionContext context)
-    {
-        FunctionUtil.CheckArgCount(context, 1);
-        return new(context.Arguments[0].Type == ValueType.RealArray);
+        return new(context.Arguments[0].Type == ValueType.Array);
     }
 
     /// <summary>ABS function</summary>

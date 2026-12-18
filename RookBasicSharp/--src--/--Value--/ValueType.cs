@@ -9,8 +9,6 @@ public enum ValueType
     Real,
     /// <summary>String value</summary>
     String,
-    /// <summary>Numeric array</summary>
-    RealArray,
-    /// <summary>String array</summary>
-    StringArray,
+    /// <summary>Array</summary>
+    Array,
 }

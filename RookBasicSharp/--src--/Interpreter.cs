@@ -30,6 +30,7 @@ public class Interpreter
             { "NUM", BuiltInFunctions.Num },
             { "ISSTR", BuiltInFunctions.IsStr },
             { "ISNUM", BuiltInFunctions.IsNum },
+            { "ISARR", BuiltInFunctions.IsArr },
             { "ABS", BuiltInFunctions.Abs },
             { "MIN", BuiltInFunctions.Min },
             { "MAX", BuiltInFunctions.Max },

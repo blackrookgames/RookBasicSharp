@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Text;
 
 namespace RookBasicSharp;
@@ -52,6 +53,12 @@ internal abstract class ValueOperators
     protected static BasicException PP_BadBinaryOr(Value a, Value b) =>
         PP_BadBinary("logical OR", a, b);
 
+    protected static BasicException PP_BadGetIndex(Value input, IReadOnlyList<Value> indexes) =>
+        PP_BadUnary("get-index", input);
+
+    protected static BasicException PP_BadSetIndex(Value input, IReadOnlyList<Value> indexes) =>
+        PP_BadUnary("set-index", input);
+
     #endregion
 
     #region protected methods 2
@@ -61,6 +68,18 @@ internal abstract class ValueOperators
         StringBuilder sb = new();
         while (count-- > 0) sb.Append(s);
         return new(sb.ToString());
+    }
+
+    protected static void PP_AssertIndexInRange(int index, int max)
+    {
+        if (index >= 0 && index <= max) return;
+        throw new BasicException("Index out of range");
+    }
+
+    protected static void PP_AssertDimMatch(Value input, int dimsGiven)
+    {
+        if (dimsGiven == input.Dims) return;
+        throw new BasicException("Dimensional mismatch.");
     }
 
     #endregion
@@ -111,6 +130,12 @@ internal abstract class ValueOperators
         
     public virtual bool BinaryOr(Value a, Value b) => 
         throw PP_BadBinaryOr(a, b);
+        
+    public virtual Value GetIndex(Value input, IReadOnlyList<Value> indexes) => 
+        throw PP_BadGetIndex(input, indexes);
+        
+    public virtual void SetIndex(Value input, IReadOnlyList<Value> indexes, Value value) => 
+        throw PP_BadSetIndex(input, indexes);
 
     #endregion
 }

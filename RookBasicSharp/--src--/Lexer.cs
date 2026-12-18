@@ -75,6 +75,7 @@ public class Lexer : IReadOnlyList<Token>
                         var tokenType = identifierCap switch
                         {
                             "LET" => TokenType.Let,
+                            "DIM" => TokenType.Dim,
                             "END" => TokenType.End,
                             "GOTO" => TokenType.Goto,
                             "GOSUB" => TokenType.Gosub,
@@ -117,7 +118,7 @@ public class Lexer : IReadOnlyList<Token>
                     while (xend < line.Length)
                     {
                         var cc = line[xend];
-                        if (!cc.IsLetterDigitOrUnderscore() || cc == '.')
+                        if (!(cc.IsLetterDigitOrUnderscore() || cc == '.'))
                             break;
                         ++xend;
                     }
@@ -224,6 +225,8 @@ public class Lexer : IReadOnlyList<Token>
                     '^' => TokenType.Caret,
                     '(' => TokenType.LParen,
                     ')' => TokenType.RParen,
+                    '[' => TokenType.LSqu,
+                    ']' => TokenType.RSqu,
                     _ => throw unexpected(c, coord)
                 }, coord, c.ToString()));
                 ++x;
