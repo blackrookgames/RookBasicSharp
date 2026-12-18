@@ -126,14 +126,14 @@ public static class BuiltInCommands
         while (true)
         {
             context.Match(TokenType.Identifier);
-            context.Variables.Set(context.Lexer.Current.Operand, new Value());
+            var valueRef = context.Variables.GetOrCreate(context.Lexer.Current.Operand);
             string? input = context.InStream.ReadLine();
 
             // try to parse as decimal, if failed read value as string
             if (Value.TryParseReal(input, out Value d))
-                context.Variables.Set(context.Lexer.Current.Operand, d);
+                valueRef.Value = d;
             else
-                context.Variables.Set(context.Lexer.Current.Operand, new Value($"{input}"));
+                valueRef.Value = new($"{input}");
 
             context.Lexer.Next();
             if (context.Lexer.Current.Type != TokenType.Comma) break;

@@ -281,20 +281,14 @@ internal class InterpreterContext
                     MM_Pre_Break(context);
                     break;
                 case TokenType.Identifier:
-                    if (lexer.Current.Type == TokenType.Equal)
-                    {
-                        lexer.Prev();
-                        MM_Pre_Let(context);
-                    }
-                    else if (lexer.Current.Type == TokenType.Colon)
+                    if (lexer.Current.Type == TokenType.Colon)
                     {
                         MM_Pre_Label(context);
                     }
                     else
                     {
-                        throw new BasicException(
-                            "Unexpected identifier.", 
-                            keyword.Location);
+                        lexer.Prev();
+                        MM_Pre_Let(context);
                     }
                     break;
                 default:
@@ -385,20 +379,14 @@ internal class InterpreterContext
                 MM_St_Break();
                 break;
             case TokenType.Identifier:
-                if (f_Lexer.Current.Type == TokenType.Equal)
-                {
-                    f_Lexer.Prev();
-                    MM_St_Let();
-                }
-                else if (f_Lexer.Current.Type == TokenType.Colon)
+                if (f_Lexer.Current.Type == TokenType.Colon)
                 {
                     MM_St_Label();
                 }
                 else
                 {
-                    throw new BasicException(
-                        "Unexpected identifier.", 
-                        keyword.Location);
+                    f_Lexer.Prev();
+                    MM_St_Let();
                 }
                 break;
             default:
@@ -532,6 +520,69 @@ internal class InterpreterContext
         return oppairs[0].value;
     }
 
+    private ValueRef MM_RefExpression()
+    {
+        Value array;
+        // Is this an identifier?
+        if (f_Lexer.Current.Type == TokenType.Identifier)
+        {
+            var id = f_Lexer.Current;
+            // Is the next token an equals sign?
+            f_Lexer.Next();
+            if (f_Lexer.Current.Type == TokenType.Equal)
+                return f_Interpreter.Variables.GetOrCreate(id.Operand);
+            // No! Is this an array or function call?
+            var close = f_Lexer.Current.Type switch
+            {
+                TokenType.LParen => TokenType.RParen,
+                TokenType.LSqu => TokenType.RSqu,
+                _ => throw MM_Err_Unexpected(id),
+            };
+            var couldBeFunc = f_Interpreter.Functions.TryGet(id.Operand, out var func);
+            if (close != TokenType.RSqu && couldBeFunc)
+            {
+                // Gather arguments
+                f_Lexer.Next();
+                var args = MM_Arguments(close);
+                // Call function
+                f_FunctionContext.Arguments = args;
+                array = MM_Call(id, () => func!(f_FunctionContext));
+            }
+            else
+            {
+                array = f_Interpreter.Variables[id.Operand].Value;
+            }
+        }
+        // No! Is this parentheses?
+        else if (f_Lexer.Current.Type == TokenType.LParen)
+        {
+            f_Lexer.Next();
+            array = MM_Expression();
+            MM_Match(TokenType.RParen);
+            f_Lexer.Next();
+        }
+        // No!
+        else throw MM_Err_Unexpected(f_Lexer.Current);
+        // Compute array
+        while (true)
+        {
+            // Extract index
+            var close = f_Lexer.Current.Type switch
+            {
+                TokenType.LParen => TokenType.RParen,
+                TokenType.LSqu => TokenType.RSqu,
+                _ => throw MM_Err_Unexpected(f_Lexer.Current),
+            };
+            f_Lexer.Next();
+            var indexes = MM_Arguments(close);
+            // Is this an equals sign?
+            if (f_Lexer.Current.Type == TokenType.Equal)
+                return array.Index(indexes);
+            // No!
+            array = array.GetIndex(indexes);
+        }
+    }
+
     /// <remarks>Assume<br/>- <paramref name="context"/> is not null</remarks>
     private static void MM_PrePrimary(PreInterpretContext context)
     {
@@ -603,12 +654,14 @@ internal class InterpreterContext
                     prim = MM_Call(id, () => func!(f_FunctionContext));
                 }
                 // No! Make sure this a variable.
-                else if (!f_Interpreter.Variables.TryGet(id.Operand, out prim))
-                    throw MM_Err_UndeclaredVar(id);
+                else if (f_Interpreter.Variables.TryGet(id.Operand, out var primRef))
+                    prim = primRef.Value;
+                else throw MM_Err_UndeclaredVar(id);
             }
             // No! Make sure this a variable.
-            else if (!f_Interpreter.Variables.TryGet(id.Operand, out prim))
-                throw MM_Err_UndeclaredVar(id);
+            else if (f_Interpreter.Variables.TryGet(id.Operand, out var primRef))
+                prim = primRef.Value;
+            else throw MM_Err_UndeclaredVar(id);
         }
         else if (f_Lexer.Current.Type == TokenType.LParen)
         {
@@ -690,27 +743,34 @@ internal class InterpreterContext
     /// <remarks>Assume<br/>- <paramref name="context"/> is not null</remarks>
     private static void MM_Pre_Let(PreInterpretContext context)
     {
-        // Look for variable name
-        MM_PreMatch(context, TokenType.Identifier);
-        // Look for equals sign
+        // Skip over left side
+        if (context.Lexer.Current.Type == TokenType.Identifier)
+            context.Lexer.Next();
+        while (context.Lexer.Current.Type != TokenType.Equal)
+        {
+            var close = context.Lexer.Current.Type switch
+            {
+                TokenType.LParen => TokenType.RParen,
+                TokenType.LSqu => TokenType.RSqu,
+                _ => throw MM_Err_Unexpected(context.Lexer.Current),
+            };
+            context.Lexer.Next();
+            MM_PreArguments(context, close);
+        }
         context.Lexer.Next();
-        MM_PreMatch(context, TokenType.Equal);
-        // Skip over value
-        context.Lexer.Next();
+        // Skip over right side
         MM_PreExpression(context);
     }
 
     private void MM_St_Let()
     {
         // Look for variable name
-        MM_Match(TokenType.Identifier);
-        string id = f_Lexer.Current.Operand;
+        var valueRef = MM_RefExpression();
         // Look for equals sign
-        f_Lexer.Next();
         MM_Match(TokenType.Equal);
         // Determine value
         f_Lexer.Next();
-        f_Interpreter.Variables.Set(id, MM_Expression());
+        valueRef.Value = MM_Expression();
     }
 
     #endregion
@@ -757,13 +817,13 @@ internal class InterpreterContext
         // Create array
         Value array = dims.Length switch
         {
-            0 => new([]),
-            1 => new([.. Enumerable.Range(0, dims[0]).Select(i => default(Value))]),
-            2 => new(new Value[dims[0], dims[1]]),
-            3 => new(new Value[dims[0], dims[1], dims[2]]),
-            _ => new(new Value[dims[0], dims[1], dims[2], dims[3]]),
+            0 => new(new ValueArray1()),
+            1 => new(new ValueArray1(dims[0])),
+            2 => new(new ValueArray2(dims[0], dims[1])),
+            3 => new(new ValueArray3(dims[0], dims[1], dims[2])),
+            _ => new(new ValueArray4(dims[0], dims[1], dims[2], dims[3])),
         };
-        f_Interpreter.Variables.Set(id.Operand, array);
+        f_Interpreter.Variables.GetOrCreate(id.Operand).Value = array;
     }
 
     #endregion
@@ -1045,7 +1105,7 @@ internal class InterpreterContext
             // Initial value
             f_Lexer.Next(); // We already know equals sign is there
             var initValue = MM_Expression();
-            f_Interpreter.Variables.Set(varName, initValue);
+            f_Interpreter.Variables.GetOrCreate(varName).Value = initValue;
             // Last value
             f_Lexer.Next(); // We already know TO keyword is there
             var to = MM_Expression();
@@ -1129,11 +1189,10 @@ internal class InterpreterContext
         try
         {
             // Increment (or decrement)
-            var newValue = f_Interpreter.Variables[stackItem.VarName].BinOp(
-                stackItem.Step, TokenType.Plus);
-            f_Interpreter.Variables.Set(stackItem.VarName, newValue);
+            var valueRef = f_Interpreter.Variables[stackItem.VarName];
+            valueRef.Value = valueRef.Value.BinOp(stackItem.Step, TokenType.Plus);
             // Evaluate expression
-            if (MM_EvaluateFor(newValue, stackItem.To, stackItem.Step))
+            if (MM_EvaluateFor(valueRef.Value, stackItem.To, stackItem.Step))
             {
                 // Goto beginning of loop
                 f_Lexer.Goto(stackItem.BlockBeg);

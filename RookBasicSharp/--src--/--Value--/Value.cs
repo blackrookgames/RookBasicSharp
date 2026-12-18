@@ -34,19 +34,19 @@ public readonly struct Value
     }
 
     /// <summary>Creates a one-dimensional array</summary>
-    /// <param name="list">Underlying list</param>
-    public Value(List<Value> list)
+    /// <param name="array">Array content</param>
+    public Value(ValueArray1 array)
     {
-        ArgumentNullException.ThrowIfNull(list);
+        ArgumentNullException.ThrowIfNull(array);
         f_Dims = 1;
         f_Type = ValueType.Array;
         f_Ops = Array1Operators;
-        f_Content = list;
+        f_Content = array;
     }
 
     /// <summary>Creates a two-dimensional array</summary>
-    /// <param name="array">Underlying C# array</param>
-    public Value(Value[,] array)
+    /// <param name="array">Array content</param>
+    public Value(ValueArray2 array)
     {
         ArgumentNullException.ThrowIfNull(array);
         f_Dims = 2;
@@ -56,8 +56,8 @@ public readonly struct Value
     }
 
     /// <summary>Creates a three-dimensional array</summary>
-    /// <param name="array">Underlying C# array</param>
-    public Value(Value[,,] array)
+    /// <param name="array">Array content</param>
+    public Value(ValueArray3 array)
     {
         ArgumentNullException.ThrowIfNull(array);
         f_Dims = 3;
@@ -67,8 +67,8 @@ public readonly struct Value
     }
 
     /// <summary>Creates a four-dimensional array</summary>
-    /// <param name="array">Underlying C# array</param>
-    public Value(Value[,,,] array)
+    /// <param name="array">Array content</param>
+    public Value(ValueArray4 array)
     {
         ArgumentNullException.ThrowIfNull(array);
         f_Dims = 4;
@@ -202,10 +202,10 @@ public readonly struct Value
     ///     <br/>or<br/>
     ///     <see cref="Dims"/> does not equal 1
     /// </exception>
-    public List<Value> AsArray()
+    public ValueArray1 AsArray()
     {
         MM_ThrowIfWrongType(ValueType.Array, 1);
-        return (List<Value>)f_Content!;
+        return (ValueArray1)f_Content!;
     }
 
     /// <summary>Casts the content as a 2-D array</summary>
@@ -215,10 +215,10 @@ public readonly struct Value
     ///     <br/>or<br/>
     ///     <see cref="Dims"/> does not equal 2
     /// </exception>
-    public Value[,] AsArray2()
+    public ValueArray2 AsArray2()
     {
         MM_ThrowIfWrongType(ValueType.Array, 2);
-        return (Value[,])f_Content!;
+        return (ValueArray2)f_Content!;
     }
 
     /// <summary>Casts the content as a 3-D array</summary>
@@ -228,10 +228,10 @@ public readonly struct Value
     ///     <br/>or<br/>
     ///     <see cref="Dims"/> does not equal 3
     /// </exception>
-    public Value[,,] AsArray3()
+    public ValueArray3 AsArray3()
     {
         MM_ThrowIfWrongType(ValueType.Array, 3);
-        return (Value[,,])f_Content!;
+        return (ValueArray3)f_Content!;
     }
 
     /// <summary>Casts the content as a 4-D array</summary>
@@ -241,10 +241,10 @@ public readonly struct Value
     ///     <br/>or<br/>
     ///     <see cref="Dims"/> does not equal 4
     /// </exception>
-    public Value[,,,] AsArray4()
+    public ValueArray4 AsArray4()
     {
         MM_ThrowIfWrongType(ValueType.Array, 4);
-        return (Value[,,,])f_Content!;
+        return (ValueArray4)f_Content!;
     }
 
     /// <summary>Converts the value to the specified target type</summary>
@@ -312,6 +312,21 @@ public readonly struct Value
         };
     }
 
+    /// <summary>Performs an index operation</summary>
+    /// <param name="indexes">Indexes</param>
+    /// <returns>Operation result</returns>
+    /// <exception cref="ArgumentNullException">
+    ///     <paramref name="indexes"/> is null
+    /// </exception>
+    /// <exception cref="BasicException">
+    ///     Given operation cannot be performed
+    /// </exception>
+    public ValueRef Index(IReadOnlyList<Value> indexes)
+    {
+        ArgumentNullException.ThrowIfNull(indexes);
+        return (f_Ops ?? RealOperators).Index(this, indexes);
+    }
+
     /// <summary>Performs a get-index operation</summary>
     /// <param name="indexes">Indexes</param>
     /// <returns>Operation result</returns>
@@ -325,21 +340,6 @@ public readonly struct Value
     {
         ArgumentNullException.ThrowIfNull(indexes);
         return (f_Ops ?? RealOperators).GetIndex(this, indexes);
-    }
-
-    /// <summary>Performs a set-index operation</summary>
-    /// <param name="indexes">Indexes</param>
-    /// <param name="value">Value</param>
-    /// <exception cref="ArgumentNullException">
-    ///     <paramref name="indexes"/> is null
-    /// </exception>
-    /// <exception cref="BasicException">
-    ///     Given operation cannot be performed
-    /// </exception>
-    public void SetIndex(IReadOnlyList<Value> indexes, Value value)
-    {
-        ArgumentNullException.ThrowIfNull(indexes);
-        (f_Ops ?? RealOperators).SetIndex(this, indexes, value);
     }
 
     #endregion

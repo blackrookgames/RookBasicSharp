@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 
 namespace RookBasicSharp;
 
@@ -25,7 +26,7 @@ public class InterpreterVariableCollection : IReadOnlyCollection<InterpreterVari
     #region fields
 
     private readonly Interpreter f_Interpreter;
-    private readonly Dictionary<string, Value> f_Variables;
+    private readonly Dictionary<string, ValueRef> f_Variables;
 
     #endregion
 
@@ -40,8 +41,8 @@ public class InterpreterVariableCollection : IReadOnlyCollection<InterpreterVari
 
     private IEnumerator<InterpreterVariable> MM_GetEnumerator()
     {
-        foreach ((var name, var value) in f_Variables)
-            yield return new(name, value);
+        foreach ((var name, var valueRef) in f_Variables)
+            yield return new(name, valueRef);
     }
 
     #endregion
@@ -82,29 +83,36 @@ public class InterpreterVariableCollection : IReadOnlyCollection<InterpreterVari
         return f_Variables.ContainsKey(name);
     }
 
-    /// <summary>Attempts to get the value of a variable</summary>
+    /// <summary>Attempts to get a reference to the value of a variable</summary>
     /// <param name="name">Variable name</param>
-    /// <param name="value">Variable value</param>
+    /// <param name="valueRef">Variable value reference</param>
     /// <returns>Whether or not successful</returns>
-    public bool TryGet(string? name, out Value value)
+    public bool TryGet(string? name, [MaybeNullWhen(false)] out ValueRef valueRef)
     {
         if (name is not null)
-            return f_Variables.TryGetValue(name, out value);
-        value = default;
+            return f_Variables.TryGetValue(name, out valueRef);
+        valueRef = default;
         return false;
     }
 
-    /// <summary>Sets the value of the specified variable</summary>
+    /// <summary>
+    ///     Gets a reference the value of the specified variable; 
+    ///     if the variable does not exist, it is created
+    /// </summary>
     /// <param name="name">Variable name</param>
-    /// <param name="value">Variable value</param>
+    /// <returns>Variable value reference</returns>
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="name"/> is null
     /// </exception>
-    public void Set(string name, Value value)
+    public ValueRef GetOrCreate(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
-        if (!f_Variables.TryAdd(name, value))
-            f_Variables[name] = value;
+        if (!f_Variables.TryGetValue(name, out var valueRef))
+        {
+            valueRef = new();
+            f_Variables.Add(name, valueRef);
+        }
+        return valueRef;
     }
 
     /// <summary>Attempts to delete a variable</summary>
@@ -122,7 +130,13 @@ public class InterpreterVariableCollection : IReadOnlyCollection<InterpreterVari
     public bool Delete(string? name, out Value value)
     {
         if (name is not null)
-            return f_Variables.Remove(name, out value);
+        {
+            if (f_Variables.Remove(name, out var valueRef))
+            {
+                value = valueRef.Value;
+                return true;
+            }
+        }
         value = default;
         return false;
     }
@@ -137,20 +151,20 @@ public class InterpreterVariableCollection : IReadOnlyCollection<InterpreterVari
 
     #region operators
 
-    /// <summary>Gets the value of a variable</summary>
+    /// <summary>Gets a reference to the value of a variable</summary>
     /// <param name="name">Variable name</param>
-    /// <returns>Variable value</returns>
+    /// <returns>Variable value reference</returns>
     /// <exception cref="BasicException">
     ///     <paramref name="name"/> does not refer to a defined variable
     /// </exception>
-    public Value this[string? name]
+    public ValueRef this[string? name]
     {
         get
         {
             if (name is not null)
             {
-                if (f_Variables.TryGetValue(name, out var value))
-                    return value;
+                if (f_Variables.TryGetValue(name, out var valueRef))
+                    return valueRef;
             }
             throw new BasicException($"No variable named \"{name}\" has been defined.");
         }
