@@ -138,7 +138,7 @@ public readonly struct Value
         if (f_Dims == dims) return;
         throw new BasicException(string.Format(
             "Expected {0} dimension{1}; got {2}.",
-            dims, (dims == 1) ? "s" : "", f_Dims));
+            dims, (dims != 1) ? "s" : "", f_Dims));
     }
 
     private bool MM_ToBool()
@@ -310,6 +310,27 @@ public readonly struct Value
             TokenType.Or => new(ops.BinaryOr(this, other)),
             _ => throw new ArgumentException("Unknown binary operator.", nameof(tok)),
         };
+    }
+
+    /// <summary>Performs a length operation</summary>
+    /// <returns>Operation result</returns>
+    /// <exception cref="BasicException">
+    ///     Given operation cannot be performed
+    /// </exception>
+    public Value Length()
+    {
+        return (f_Ops ?? RealOperators).Length(this);
+    }
+
+    /// <summary>Performs a dimensional-length operation</summary>
+    /// <param name="index">Index of dimension</param>
+    /// <returns>Operation result</returns>
+    /// <exception cref="BasicException">
+    ///     Given operation cannot be performed
+    /// </exception>
+    public Value DimLength(int index)
+    {
+        return (f_Ops ?? RealOperators).DimLength(this, index);
     }
 
     /// <summary>Performs an index operation</summary>

@@ -34,6 +34,13 @@ public class ValueArray1 : IValueArray, IReadOnlyList<Value>
 
     #endregion
 
+    #region properties
+
+    /// <summary>Capacity of underlying data structure</summary>
+    public int Capacity => f_Values.Capacity;
+
+    #endregion
+
     #region private methods
 
     private bool MM_IndexOOR(int index) =>
@@ -49,6 +56,37 @@ public class ValueArray1 : IValueArray, IReadOnlyList<Value>
 
     #region methods
 
+    /// <summary>
+    ///     Ensures the capacity of the underlying data 
+    ///     structure is at least the specified minimum
+    /// </summary>
+    /// <param name="capacity">Minimum capacity</param>
+    /// <returns>Adjusted capacity</returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///     <paramref name="capacity"/> is negative
+    /// </exception>
+    public int EnsureCapacity(int capacity)
+    {
+        try
+        { 
+            return f_Values.EnsureCapacity(capacity);
+        }
+        catch when (capacity < 0)
+        { 
+            throw new ArgumentOutOfRangeException(nameof(capacity), 
+                "Capacity cannot be negative.");
+        }
+    }
+
+    /// <summary>
+    ///     Trims the capacity of the underlying data structure 
+    ///     so it fits the number of values in the array
+    /// </summary>
+    public void TrimExcess()
+    {
+        f_Values.TrimExcess();
+    }
+
     /// <summary>Gets a reference to the value at the specified index</summary>
     /// <param name="index">Index of value</param>
     /// <returns>Reference to value at the specified index</returns>
@@ -63,12 +101,72 @@ public class ValueArray1 : IValueArray, IReadOnlyList<Value>
         { throw new IndexOutOfRangeException(); }
     }
 
+    /// <summary>Adds a value to the array</summary>
+    /// <param name="value">Value to add</param>
+    /// <returns>Created reference to array entry</returns>
+    public ValueRef Add(Value value)
+    {
+        ValueRef valueRef = new();
+        f_Values.Add(valueRef);
+        valueRef.Value = value;
+        return valueRef;
+    }
+
+    /// <summary>Inserts a value into the array</summary>
+    /// <param name="index">Insertion index</param>
+    /// <param name="value">Value to insert</param>
+    /// <returns>Created reference to array entry</returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///     <paramref name="index"/> is out of range
+    /// </exception>
+    public ValueRef Insert(int index, Value value)
+    {
+        if (index < 0 || index > f_Values.Count)
+            throw new ArgumentOutOfRangeException(nameof(index));
+        ValueRef valueRef = new();
+        f_Values.Insert(index, valueRef);
+        valueRef.Value = value;
+        return valueRef;
+    }
+
+    /// <summary>Removes the value at the specified index</summary>
+    /// <param name="index">Index of value to remove</param>
+    /// <returns>Removed value</returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///     <paramref name="index"/> is out of range
+    /// </exception>
+    public Value Remove(int index)
+    {
+        try
+        {
+            var value = f_Values[index].Value;
+            f_Values.RemoveAt(index);
+            return value;
+        }
+        catch when (index < 0 || index >= f_Values.Count)
+        { throw new ArgumentOutOfRangeException(nameof(index)); }
+    }
+
+    /// <summary>Removes all values from the array</summary>
+    public void Clear()
+    {
+        f_Values.Clear();
+    }
+
     #endregion
 
     #region IValueArray/IReadOnlyList
 
     /// <inheritdoc/>
     public int Length => f_Values.Count;
+
+    /// <inheritdoc/>
+    public int GetDimSize(int index)
+    {
+        if (index < 0 || index >= 1)
+            throw new ArgumentOutOfRangeException(nameof(index));
+        return f_Values.Count;
+    }
 
     /// <summary>Gets or sets the value at the specified index</summary>
     /// <param name="index">Index of value</param>

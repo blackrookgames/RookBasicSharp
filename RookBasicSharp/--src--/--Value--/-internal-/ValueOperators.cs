@@ -8,14 +8,10 @@ internal abstract class ValueOperators
 {
     #region protected methods 1
 
-    protected static BasicException PP_BadConvert(Value input, ValueType outputType) =>
-        new($"Cannot convert {input.Type} to {outputType}.");
+    #region unary
 
     protected static BasicException PP_BadUnary(string desc, Value input) =>
         new($"Cannot perform {desc} operation on {input.Type}.");
-
-    protected static BasicException PP_BadBinary(string desc, Value a, Value b) =>
-        new($"Cannot perform {desc} operation between {a.Type} and {b.Type}.");
 
     protected static BasicException PP_BadUnaryPlus(Value input) =>
         PP_BadUnary("unary plus", input);
@@ -25,6 +21,13 @@ internal abstract class ValueOperators
 
     protected static BasicException PP_BadUnaryNot(Value input) =>
         PP_BadUnary("logical negation", input);
+
+    #endregion
+
+    #region binary
+
+    protected static BasicException PP_BadBinary(string desc, Value a, Value b) =>
+        new($"Cannot perform {desc} operation between {a.Type} and {b.Type}.");
 
     protected static BasicException PP_BadBinaryAdd(Value a, Value b) =>
         PP_BadBinary("addition", a, b);
@@ -53,11 +56,29 @@ internal abstract class ValueOperators
     protected static BasicException PP_BadBinaryOr(Value a, Value b) =>
         PP_BadBinary("logical OR", a, b);
 
+    #endregion
+
+    #region misc
+
+    protected static BasicException PP_BadConvert(Value input, ValueType outputType) =>
+        new($"Cannot convert {input.Type} to {outputType}.");
+
+    protected static BasicException PP_BadLength(Value input) =>
+        PP_BadUnary("length", input);
+
+    protected static BasicException PP_BadDimLength(Value input) =>
+        PP_BadUnary("dimensional-length", input);
+
+    protected static BasicException PP_BadLast(Value input) =>
+        PP_BadUnary("last-index", input);
+
     protected static BasicException PP_BadIndex(Value input, IReadOnlyList<Value> indexes) =>
         PP_BadUnary("index", input);
 
     protected static BasicException PP_BadGetIndex(Value input, IReadOnlyList<Value> indexes) =>
         PP_BadUnary("get-index", input);
+
+    #endregion
 
     #endregion
 
@@ -70,12 +91,6 @@ internal abstract class ValueOperators
         return new(sb.ToString());
     }
 
-    protected static void PP_AssertIndexInRange(int index, int max)
-    {
-        if (index >= 0 && index <= max) return;
-        throw new BasicException("Index out of range");
-    }
-
     protected static void PP_AssertDimMatch(Value input, int dimsGiven)
     {
         if (dimsGiven == input.Dims) return;
@@ -86,11 +101,7 @@ internal abstract class ValueOperators
 
     #region abstract
 
-    public virtual string ToString(Value input) =>
-        input.Type.ToString();
-
-    public virtual Value Convert(Value input, ValueType outputType) =>
-        throw PP_BadConvert(input, outputType);
+    #region unary
 
     public virtual Value UnaryPlus(Value input) => 
         throw PP_BadUnaryPlus(input);
@@ -100,6 +111,10 @@ internal abstract class ValueOperators
 
     public virtual Value UnaryNot(Value input) => 
         throw PP_BadUnaryNot(input);
+
+    #endregion
+
+    #region binary
 
     public virtual Value BinaryAdd(Value a, Value b) => 
         throw PP_BadBinaryAdd(a, b);
@@ -130,12 +145,30 @@ internal abstract class ValueOperators
         
     public virtual bool BinaryOr(Value a, Value b) => 
         throw PP_BadBinaryOr(a, b);
-        
+
+    #endregion
+
+    #region misc
+
+    public virtual string ToString(Value input) =>
+        input.Type.ToString();
+
+    public virtual Value Convert(Value input, ValueType outputType) =>
+        throw PP_BadConvert(input, outputType);
+
+    public virtual Value Length(Value input) => 
+        throw PP_BadLength(input);
+
+    public virtual Value DimLength(Value input, int index) => 
+        throw PP_BadDimLength(input);
+
     public virtual ValueRef Index(Value input, IReadOnlyList<Value> indexes) => 
         throw PP_BadIndex(input, indexes);
         
     public virtual Value GetIndex(Value input, IReadOnlyList<Value> indexes) => 
         throw PP_BadGetIndex(input, indexes);
+
+    #endregion
 
     #endregion
 }

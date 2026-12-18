@@ -14,9 +14,6 @@ public class Lexer : IReadOnlyList<Token>
     #region init
 
     /// <remarks>
-    ///     Assume
-    ///     <br/>- <paramref name="interpreter"/> is not null
-    ///     <br/><br/>
     ///     Also accessed by <see cref="Interpreter"/>
     /// </remarks>
     /// <exception cref="ArgumentNullException">
@@ -25,7 +22,7 @@ public class Lexer : IReadOnlyList<Token>
     /// <exception cref="BasicException">
     ///     An analysis error occurred
     /// </exception>
-    internal Lexer(Interpreter interpreter, string input)
+    internal Lexer(string input)
     {
         var lines = MM_SplitIntoLines(input);
         List<Token> tokens = [];
@@ -64,40 +61,32 @@ public class Lexer : IReadOnlyList<Token>
                     }
                     // No! Make sure a line-continuation symbol has not been given
                     if (!eol) unexpected(c, coord);
-                    // Is it a command?
-                    if (interpreter.Commands.Exists(identifier))
+                    // What is it?
+                    var tokenType = identifierCap switch
                     {
-                        tokens.Add(new(TokenType.Command, coord, identifier));
-                    }
-                    // No!
-                    else
-                    {
-                        var tokenType = identifierCap switch
-                        {
-                            "LET" => TokenType.Let,
-                            "DIM" => TokenType.Dim,
-                            "END" => TokenType.End,
-                            "GOTO" => TokenType.Goto,
-                            "GOSUB" => TokenType.Gosub,
-                            "RETURN" => TokenType.Return,
-                            "IF" => TokenType.If,
-                            "ENDIF" => TokenType.EndIf,
-                            "THEN" => TokenType.Then,
-                            "ELSE" => TokenType.Else,
-                            "ELSEIF" => TokenType.ElseIf,
-                            "FOR" => TokenType.For,
-                            "TO" => TokenType.To,
-                            "STEP" => TokenType.Step,
-                            "NEXT" => TokenType.Next,
-                            "CONTINUE" => TokenType.Continue,
-                            "BREAK" => TokenType.Break,
-                            "OR" => TokenType.Or,
-                            "AND" => TokenType.And,
-                            "NOT" => TokenType.Not,
-                            _ => TokenType.Identifier,
-                        };
-                        tokens.Add(new(tokenType, coord, identifier));
-                    }
+                        "LET" => TokenType.Let,
+                        "DIM" => TokenType.Dim,
+                        "END" => TokenType.End,
+                        "GOTO" => TokenType.Goto,
+                        "GOSUB" => TokenType.Gosub,
+                        "RETURN" => TokenType.Return,
+                        "IF" => TokenType.If,
+                        "ENDIF" => TokenType.EndIf,
+                        "THEN" => TokenType.Then,
+                        "ELSE" => TokenType.Else,
+                        "ELSEIF" => TokenType.ElseIf,
+                        "FOR" => TokenType.For,
+                        "TO" => TokenType.To,
+                        "STEP" => TokenType.Step,
+                        "NEXT" => TokenType.Next,
+                        "CONTINUE" => TokenType.Continue,
+                        "BREAK" => TokenType.Break,
+                        "OR" => TokenType.Or,
+                        "AND" => TokenType.And,
+                        "NOT" => TokenType.Not,
+                        _ => TokenType.Identifier,
+                    };
+                    tokens.Add(new(tokenType, coord, identifier));
                     // Next
                     x = xend;
                     continue;

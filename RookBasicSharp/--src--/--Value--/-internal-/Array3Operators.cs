@@ -19,12 +19,12 @@ internal class Array3Operators : ArrayOperators
         {
             PP_AssertDimMatch(input, indexes.Count);
             var array = input.AsArray3();
-            var i0 = OperatorUtil.ConvertToInt(indexes[0]);
-            var i1 = OperatorUtil.ConvertToInt(indexes[1]);
-            var i2 = OperatorUtil.ConvertToInt(indexes[2]);
-            PP_AssertIndexInRange(i0, array.Dim0 - 1);
-            PP_AssertIndexInRange(i1, array.Dim1 - 1);
-            PP_AssertIndexInRange(i2, array.Dim2 - 1);
+            var i0 = CmdFuncUtil.ConvertToInt(indexes[0]);
+            var i1 = CmdFuncUtil.ConvertToInt(indexes[1]);
+            var i2 = CmdFuncUtil.ConvertToInt(indexes[2]);
+            CmdFuncUtil.CheckIndexRange(i0, array.Dim0 - 1);
+            CmdFuncUtil.CheckIndexRange(i1, array.Dim1 - 1);
+            CmdFuncUtil.CheckIndexRange(i2, array.Dim2 - 1);
             return (array, i0, i1, i2);
         }
         catch when (indexes is null)
@@ -33,7 +33,12 @@ internal class Array3Operators : ArrayOperators
 
     #endregion
 
-    #region ValueOperators
+    #region ArrayOperators
+
+    protected override IValueArray PP_AsArray(Value input) =>
+        input.AsArray3();
+
+    #region misc
 
     public override ValueRef Index(Value input, IReadOnlyList<Value> indexes)
     {
@@ -46,6 +51,8 @@ internal class Array3Operators : ArrayOperators
         (var array, var i0, var i1, var i2) = MM_Index(input, indexes);
         return array[i0, i1, i2];
     }
+
+    #endregion
 
     #endregion
 }

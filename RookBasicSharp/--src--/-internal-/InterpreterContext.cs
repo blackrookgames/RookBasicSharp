@@ -57,6 +57,7 @@ internal class InterpreterContext
         public Token Keyword { get; set; }
         public void Match(TokenType type) => f_Context.MM_Match(type);
         public Value Expression() => f_Context.MM_Expression();
+        public IReadOnlyList<Value> GetArguments() => f_Context.MM_CmdArguments();
     }
 
     /// <remarks>
@@ -72,6 +73,7 @@ internal class InterpreterContext
         public Token Keyword { get; set; }
         public void Match(TokenType type) => MM_PreMatch(f_PreContext, type);
         public void SkipExpression() => MM_PreExpression(f_PreContext);
+        public void SkipArguments() => MM_CmdPreArguments(f_PreContext);
     }
 
     /// <remarks>
@@ -117,7 +119,7 @@ internal class InterpreterContext
             f_CommandContext = new(this);
             f_FunctionContext = new(this);
             f_Interpreter = interpreter;
-            f_Lexer = new(interpreter, input);
+            f_Lexer = new(input);
             MM_PreInterpret(f_Interpreter, f_Lexer, out f_Ifs, out f_Fors, out f_Labels);
             f_SubStack = [];
             f_ForStack = [];
@@ -241,10 +243,6 @@ internal class InterpreterContext
                 case TokenType.Dim:
                     MM_Pre_Dim(context);
                     break;
-                case TokenType.Command:
-                    context.SkipContext.Keyword = keyword;
-                    context.Interpreter.Commands[keyword.Operand].Skip(context.SkipContext);
-                    break;
                 case TokenType.End:
                     break;
                 case TokenType.Goto:
@@ -284,6 +282,10 @@ internal class InterpreterContext
                     if (lexer.Current.Type == TokenType.Colon)
                     {
                         MM_Pre_Label(context);
+                    }
+                    else if (interpreter.Commands.Exists(keyword.Operand))
+                    {
+                        MM_Pre_Command(context);
                     }
                     else
                     {
@@ -338,10 +340,6 @@ internal class InterpreterContext
             case TokenType.Dim:
                 MM_St_Dim();
                 break;
-            case TokenType.Command:
-                f_CommandContext.Keyword = keyword;
-                f_Interpreter.Commands[keyword.Operand].Action(f_CommandContext);
-                break;
             case TokenType.End:
                 f_Lexer.Goto(f_Lexer.Count - 1);
                 break;
@@ -382,6 +380,10 @@ internal class InterpreterContext
                 if (f_Lexer.Current.Type == TokenType.Colon)
                 {
                     MM_St_Label();
+                }
+                else if (f_Interpreter.Commands.Exists(keyword.Operand))
+                {
+                    MM_St_Command();
                 }
                 else
                 {
@@ -734,6 +736,43 @@ internal class InterpreterContext
         return [];
     }
 
+    /// <remarks>Assume<br/>- <paramref name="context"/> is not null</remarks>
+    private static void MM_CmdPreArguments(PreInterpretContext context)
+    {
+        if (!context.Lexer.Current.IsEOLOrColon())
+        {
+            while (true)
+            {
+                MM_PreExpression(context);
+                if (context.Lexer.Current.Type == TokenType.Comma)
+                {
+                    context.Lexer.Next();
+                    continue;
+                }
+                if (context.Lexer.Current.IsEOLOrColon())
+                    break;
+            }
+        }
+    }
+
+    private List<Value> MM_CmdArguments()
+    {
+        if (!f_Lexer.Current.IsEOLOrColon())
+        {
+            List<Value> args = [];
+            while (true)
+            {
+                args.Add(MM_Expression());
+                if (f_Lexer.Current.IsEOLOrColon())
+                    break;
+                if (f_Lexer.Current.Type == TokenType.Comma)
+                    f_Lexer.Next();
+            }
+            return args;
+        }
+        return [];
+    }
+
     #endregion
 
     #region statements
@@ -809,7 +848,7 @@ internal class InterpreterContext
         int[] dims = [..
             from rawDim in MM_Arguments(close)
             select MM_Call(id, () => {
-                var v = OperatorUtil.ConvertToInt(rawDim);
+                var v = CmdFuncUtil.ConvertToInt(rawDim);
                 if (v < 0) throw new BasicException("Negative index.");
                 return v; })];
         if (dims.Length > Value.MaxDims)
@@ -824,6 +863,27 @@ internal class InterpreterContext
             _ => new(new ValueArray4(dims[0], dims[1], dims[2], dims[3])),
         };
         f_Interpreter.Variables.GetOrCreate(id.Operand).Value = array;
+    }
+
+    #endregion
+
+    #region Command
+
+    /// <remarks>Assume<br/>- <paramref name="context"/> is not null</remarks>
+    private static void MM_Pre_Command(PreInterpretContext context)
+    {
+        var prev = context.Lexer[context.Lexer.CurrentIndex - 1];
+        var cmd = context.Interpreter.Commands[prev.Operand];
+        context.SkipContext.Keyword = prev;
+        MM_Run(prev, () => cmd.Skip(context.SkipContext));
+    }
+
+    private void MM_St_Command()
+    {
+        var prev = f_Lexer[f_Lexer.CurrentIndex - 1];
+        var cmd = f_Interpreter.Commands[prev.Operand];
+        f_CommandContext.Keyword = prev;
+        MM_Run(prev, () => cmd.Action(f_CommandContext));
     }
 
     #endregion

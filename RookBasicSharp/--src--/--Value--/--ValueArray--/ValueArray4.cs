@@ -165,6 +165,14 @@ public class ValueArray4 : IValueArray
     /// <inheritdoc/>
     public int Length => f_Length;
 
+    /// <inheritdoc/>
+    public int GetDimSize(int index)
+    {
+        if (index < 0 || index >= 4)
+            throw new ArgumentOutOfRangeException(nameof(index));
+        return f_Values.GetLength(index);
+    }
+
     /// <summary>Gets an enumerator thru the array values</summary>
     /// <returns>Enumerator thru the array values</returns>
     public IEnumerator<Value> GetEnumerator() => MM_GetEnumerator();

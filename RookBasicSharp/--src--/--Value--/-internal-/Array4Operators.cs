@@ -19,14 +19,14 @@ internal class Array4Operators : ArrayOperators
         {
             PP_AssertDimMatch(input, indexes.Count);
             var array = input.AsArray4();
-            var i0 = OperatorUtil.ConvertToInt(indexes[0]);
-            var i1 = OperatorUtil.ConvertToInt(indexes[1]);
-            var i2 = OperatorUtil.ConvertToInt(indexes[2]);
-            var i3 = OperatorUtil.ConvertToInt(indexes[3]);
-            PP_AssertIndexInRange(i0, array.Dim0 - 1);
-            PP_AssertIndexInRange(i1, array.Dim1 - 1);
-            PP_AssertIndexInRange(i2, array.Dim2 - 1);
-            PP_AssertIndexInRange(i3, array.Dim3 - 1);
+            var i0 = CmdFuncUtil.ConvertToInt(indexes[0]);
+            var i1 = CmdFuncUtil.ConvertToInt(indexes[1]);
+            var i2 = CmdFuncUtil.ConvertToInt(indexes[2]);
+            var i3 = CmdFuncUtil.ConvertToInt(indexes[3]);
+            CmdFuncUtil.CheckIndexRange(i0, array.Dim0 - 1);
+            CmdFuncUtil.CheckIndexRange(i1, array.Dim1 - 1);
+            CmdFuncUtil.CheckIndexRange(i2, array.Dim2 - 1);
+            CmdFuncUtil.CheckIndexRange(i3, array.Dim3 - 1);
             return (array, i0, i1, i2, i3);
         }
         catch when (indexes is null)
@@ -35,7 +35,12 @@ internal class Array4Operators : ArrayOperators
 
     #endregion
 
-    #region ValueOperators
+    #region ArrayOperators
+
+    protected override IValueArray PP_AsArray(Value input) =>
+        input.AsArray4();
+
+    #region misc
 
     public override ValueRef Index(Value input, IReadOnlyList<Value> indexes)
     {
@@ -48,6 +53,8 @@ internal class Array4Operators : ArrayOperators
         (var array, var i0, var i1, var i2, var i3) = MM_Index(input, indexes);
         return array[i0, i1, i2, i3];
     }
+
+    #endregion
 
     #endregion
 }

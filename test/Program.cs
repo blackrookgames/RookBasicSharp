@@ -18,7 +18,7 @@ namespace test
 
         static Value Rnd(IInterpreterFunctionContext context)
         {
-            FunctionUtil.CheckArgRange(context, max: 2);
+            CmdFuncUtil.CheckArgRange(context, max: 2);
             if (context.Arguments.Count > 0)
             {
                 var arg0 = (long)Math.Ceiling(context.Arguments[0].AsReal());

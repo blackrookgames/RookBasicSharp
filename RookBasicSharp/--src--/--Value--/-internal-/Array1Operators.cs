@@ -17,8 +17,8 @@ internal class Array1Operators : ArrayOperators
         {
             PP_AssertDimMatch(input, indexes.Count);
             var array = input.AsArray();
-            var i = OperatorUtil.ConvertToInt(indexes[0]);
-            PP_AssertIndexInRange(i, array.Length - 1);
+            var i = CmdFuncUtil.ConvertToInt(indexes[0]);
+            CmdFuncUtil.CheckIndexRange(i, array.Length - 1);
             return (array, i);
         }
         catch when (indexes is null)
@@ -27,7 +27,12 @@ internal class Array1Operators : ArrayOperators
 
     #endregion
 
-    #region ValueOperators
+    #region ArrayOperators
+
+    protected override IValueArray PP_AsArray(Value input) =>
+        input.AsArray();
+
+    #region misc
 
     public override ValueRef Index(Value input, IReadOnlyList<Value> indexes)
     {
@@ -40,6 +45,8 @@ internal class Array1Operators : ArrayOperators
         (var array, var i) = MM_Index(input, indexes);
         return array[i];
     }
+
+    #endregion
     
     #endregion
 }

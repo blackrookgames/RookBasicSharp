@@ -18,9 +18,21 @@ public interface IInterpreterCommandSkipContext
     /// </exception>
     public void Match(TokenType type);
     
-    /// <summary>Skips over an expression, advancing the lexical analyzer accordingly</summary>
+    /// <summary>
+    ///     Skips over an expression, 
+    ///     advancing the lexical analyzer accordingly
+    /// </summary>
     /// <exception cref="BasicException">
     ///     An error occurred
     /// </exception>
     public void SkipExpression();
+
+    /// <summary>
+    ///     Skips over the arguments for a command, 
+    ///     advancing the lexical analyzer accordingly
+    /// </summary>
+    /// <exception cref="BasicException">
+    ///     An error occurred
+    /// </exception>
+    public void SkipArguments();
 }

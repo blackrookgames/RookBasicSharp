@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 
 namespace RookBasicSharp;
@@ -31,10 +32,23 @@ public interface IInterpreterCommandContext
     /// </exception>
     public void Match(TokenType type);
 
-    /// <summary>Interprets an expression, advancing the lexical analyzer accordingly</summary>
+    /// <summary>
+    ///     Interprets an expression, 
+    ///     advancing the lexical analyzer accordingly
+    /// </summary>
     /// <returns>Expression return value</returns>
     /// <exception cref="BasicException">
     ///     An error occurred
     /// </exception>
     public Value Expression();
+
+    /// <summary>
+    ///     Gets the arguments for a command, 
+    ///     advancing the lexical analyzer accordingly
+    /// </summary>
+    /// <returns>Command arguments</returns>
+    /// <exception cref="BasicException">
+    ///     An error occurred
+    /// </exception>
+    public IReadOnlyList<Value> GetArguments();
 }

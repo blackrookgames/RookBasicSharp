@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Text;
 
 namespace RookBasicSharp;
@@ -8,7 +7,26 @@ namespace RookBasicSharp;
 /// <summary>Represents array operators</summary>
 internal abstract class ArrayOperators : ValueOperators
 {
+    #region abstract
+
+    protected abstract IValueArray PP_AsArray(Value input);
+
+    #endregion
+
     #region ValueOperators
+
+    #region binary
+
+    public override bool BinaryEqual(Value a, Value b)
+    {
+        if (a.Type == b.Type && a.Dims == b.Dims)
+            return a.Content == b.Content;
+        return false;
+    }
+
+    #endregion
+
+    #region misc
 
     public override string ToString(Value input)
     {
@@ -52,13 +70,17 @@ internal abstract class ArrayOperators : ValueOperators
             return input;
         throw PP_BadConvert(input, outputType);
     }
-        
-    public override bool BinaryEqual(Value a, Value b)
+    
+    public override Value Length(Value input) =>
+        new(PP_AsArray(input).Length);
+
+    public override Value DimLength(Value input, int index)
     {
-        if (a.Type == b.Type && a.Dims == b.Dims)
-            return a.Content == b.Content;
-        return false;
+        CmdFuncUtil.CheckIndexRange(index, input.Dims - 1);
+        return new(PP_AsArray(input).GetDimSize(index));
     }
 
+    #endregion
+    
     #endregion
 }

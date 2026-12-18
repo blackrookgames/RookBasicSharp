@@ -12,7 +12,6 @@ public enum TokenType
     Dim,
 
     Rem,
-    Command,
     End,
 
     Goto,

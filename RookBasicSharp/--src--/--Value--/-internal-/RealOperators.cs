@@ -7,19 +7,7 @@ internal class RealOperators : ValueOperators
 {
     #region ValueOperators
 
-    public override string ToString(Value input)
-    {
-        return input.AsReal().ToString();
-    }
-
-    public override Value Convert(Value input, ValueType outputType)
-    {
-        if (outputType == ValueType.String)
-            return new(input.AsReal().ToString());
-        if (outputType == input.Type)
-            return input;
-        throw PP_BadConvert(input, outputType);
-    }
+    #region unary
 
     public override Value UnaryPlus(Value input)
     {
@@ -35,6 +23,10 @@ internal class RealOperators : ValueOperators
     {
         return new(input.AsReal() == 0);
     }
+
+    #endregion
+    
+    #region binary
 
     public override Value BinaryAdd(Value a, Value b)
     {
@@ -113,6 +105,26 @@ internal class RealOperators : ValueOperators
             return a.AsReal() != 0 || b.AsReal() != 0;
         throw PP_BadBinaryOr(a, b);
     }
+
+    #endregion
+
+    #region misc
+
+    public override string ToString(Value input)
+    {
+        return input.AsReal().ToString();
+    }
+
+    public override Value Convert(Value input, ValueType outputType)
+    {
+        if (outputType == ValueType.String)
+            return new(input.AsReal().ToString());
+        if (outputType == input.Type)
+            return input;
+        throw PP_BadConvert(input, outputType);
+    }
+
+    #endregion
 
     #endregion
 }
