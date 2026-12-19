@@ -1,12 +1,12 @@
 ﻿GoTo abc
 assert 0
 
-def:
+labeldef:
 assert 1
 End
 
 abc:
 assert 1
 
-GoTo def
+GoTo labeldef
 assert 0

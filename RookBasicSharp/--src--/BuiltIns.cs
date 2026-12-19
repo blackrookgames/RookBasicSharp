@@ -402,7 +402,7 @@ public static class BuiltIns
     public static void Push(IInterpreterCommandContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        var args = context.GetArguments();
+        (var args, var _)=context.GetArguments();
         CmdFuncUtil.CheckArgCount(args, 2);
         args[0].AsArray().Add(args[1]);
     }
@@ -439,7 +439,7 @@ public static class BuiltIns
     {
         ArgumentNullException.ThrowIfNull(context);
         // Get arguments
-        var args = context.GetArguments();
+        (var args, var _)=context.GetArguments();
         CmdFuncUtil.CheckArgCount(args, 3);
         // Get array
         var array = args[0].AsArray();
@@ -482,7 +482,7 @@ public static class BuiltIns
     {
         ArgumentNullException.ThrowIfNull(context);
         // Get arguments
-        var args = context.GetArguments();
+        (var args, var _)=context.GetArguments();
         CmdFuncUtil.CheckArgRange(args, min: 1, max: 2);
         // Get array
         var array = args[0].AsArray();
@@ -567,7 +567,7 @@ public static class BuiltIns
     {
         ArgumentNullException.ThrowIfNull(context);
         // Get arguments
-        var args = context.GetArguments();
+        (var args, var _)=context.GetArguments();
         CmdFuncUtil.CheckArgCount(args, 1);
         // Clear array
         args[0].AsArray().Clear();

@@ -50,5 +50,5 @@ public interface IInterpreterCommandContext
     /// <exception cref="BasicException">
     ///     An error occurred
     /// </exception>
-    public IReadOnlyList<Value> GetArguments();
+    public InterpreterCommandArguments GetArguments();
 }

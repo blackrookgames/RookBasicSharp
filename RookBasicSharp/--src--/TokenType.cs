@@ -18,6 +18,10 @@ public enum TokenType
     Gosub,
     Return,
 
+    Def,
+    EndDef,
+    Local,
+
     If,
     EndIf,
     Then,
@@ -36,6 +40,7 @@ public enum TokenType
     Colon,
     Semicolon,
     Comma,
+    Out,
 
     Plus,
     Minus,

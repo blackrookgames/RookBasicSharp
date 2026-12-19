@@ -85,7 +85,7 @@ public struct LineColumnCoord(int line, int column) : IEquatable<LineColumnCoord
 
     #endregion
 
-    #region IComparible
+    #region IComparable
 
     /// <summary>
     ///     Performs a comparision between the current <see cref="LineColumnCoord"/> 
