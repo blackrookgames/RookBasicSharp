@@ -1,11 +1,10 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 
 namespace RookBasicSharp;
 
-/// <summary>Represents a BASIC command context</summary>
-public interface IInterpreterCommandContext
+/// <summary>Represents the context for a special command</summary>
+public interface ICallableSpecialContext
 {
     /// <summary>Stream for user input</summary>
     public TextReader InStream { get; }
@@ -13,17 +12,24 @@ public interface IInterpreterCommandContext
     /// <summary>Stream for text output</summary>
     public TextWriter OutStream { get; }
 
-    /// <summary>Defined variables</summary>
-    public InterpreterVariableCollection Variables { get; }
-
-    /// <summary>Commands</summary>
-    public InterpreterCommandCollection Commands { get; }
-
     /// <summary>Lexical analyzer</summary>
     public Lexer Lexer { get; }
 
-    /// <summary>Keyword token</summary>
-    public Token Keyword { get; }
+    /// <summary>Variables</summary>
+    public IReadOnlyVariableContext Variables { get; }
+
+    /// <summary>Commands/functions</summary>
+    public IReadOnlyCallableContext Callables { get; }
+    
+    /// <summary>
+    ///     Gets the variable with the specified name, 
+    ///     creating it if it doesn't exist
+    /// </summary>
+    /// <param name="name">Variable name</param>
+    /// <exception cref="ArgumentNullException">
+    ///     <paramref name="name"/> is null
+    /// </exception>
+    public Variable GetOrCreateVariable(string name);
 
     /// <summary>Asserts that the current token is of the specified type</summary>
     /// <param name="type">Target type</param>
@@ -41,14 +47,4 @@ public interface IInterpreterCommandContext
     ///     An error occurred
     /// </exception>
     public Value Expression();
-
-    /// <summary>
-    ///     Gets the arguments for a command, 
-    ///     advancing the lexical analyzer accordingly
-    /// </summary>
-    /// <returns>Command arguments</returns>
-    /// <exception cref="BasicException">
-    ///     An error occurred
-    /// </exception>
-    public InterpreterCommandArguments GetArguments();
 }

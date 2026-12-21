@@ -17,6 +17,21 @@ internal class BuiltInAttribute : Attribute
     {
         ArgumentNullException.ThrowIfNull(name);
         Name = name;
+        InputCount = -1;
+        OutputCount = -1;
+    }
+
+    /// <summary>Initializer for <see cref="BuiltInAttribute"/></summary>
+    /// <param name="name">Command/function name</param>
+    /// <exception cref="ArgumentNullException">
+    ///     <paramref name="name"/> is null
+    /// </exception>
+    public BuiltInAttribute(string name, int inputCount, int outputCount)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        Name = name;
+        InputCount = inputCount;
+        OutputCount = outputCount;
     }
 
     #endregion
@@ -25,6 +40,12 @@ internal class BuiltInAttribute : Attribute
 
     /// <summary>Command/function name</summary>
     public string Name { get; }
+
+    /// <summary>Number of input arguments</summary>
+    public int InputCount { get; }
+
+    /// <summary>Number of output arguments</summary>
+    public int OutputCount { get; }
 
     #endregion
 }

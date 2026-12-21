@@ -9,27 +9,26 @@ namespace test
     {
         static Random random = new(0);
 
-        static void Randomize(IInterpreterCommandContext context)
+        static void Randomize(ICallableActionContext context)
         {
             random = new((int)(DateTime.UtcNow.Ticks & 0x7FFFFFFF));
         }
 
-        static void SkipRandomize(IInterpreterCommandSkipContext context) { }
-
-        static Value Rnd(IInterpreterFunctionContext context)
+        static void Rnd(ICallableActionContext context)
         {
             CmdFuncUtil.CheckArgRange(context, max: 2);
-            if (context.Arguments.Count > 0)
+            CmdFuncUtil.CheckOutArgCount(context, 1);
+            if (context.Input.Count > 0)
             {
-                var arg0 = (long)Math.Ceiling(context.Arguments[0].AsReal());
-                if (context.Arguments.Count > 1)
+                var arg0 = (long)Math.Ceiling(context.Input[0].AsReal());
+                if (context.Input.Count > 1)
                 {
-                    var arg1 = (long)Math.Ceiling(context.Arguments[1].AsReal());
-                    return new(random.NextInt64(arg0, arg1));
+                    var arg1 = (long)Math.Ceiling(context.Input[1].AsReal());
+                    context.Output[0].Value = new(random.NextInt64(arg0, arg1));
                 }
-                return new(random.NextInt64(arg0));
+                else context.Output[0].Value = new(random.NextInt64(arg0));
             }
-            return new(random.NextInt64());
+            else context.Output[0].Value = new(random.NextInt64());
         }
 
         static int Main(string[] args)
@@ -42,8 +41,10 @@ namespace test
             }
             // Initialize interpreter
             Interpreter basic = new();
-            basic.Commands.Add("RANDOMIZE", Randomize, SkipRandomize);
-            basic.Functions.Add("RND", Rnd);
+            basic.Callables.Add(new(CallableHeader.CreateRegular(
+                "RANDOMIZE", 0, 0), Randomize));
+            basic.Callables.Add(new(CallableHeader.CreateRegular(
+                "RND", -1, 1), Rnd));
             // Open file
             string code;
             try

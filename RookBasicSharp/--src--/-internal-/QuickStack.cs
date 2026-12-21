@@ -60,5 +60,12 @@ internal class QuickStack<T>
         throw new InvalidOperationException("Nothing to pop off the stack.");
     }
 
+    /// <summary>Clears the stack</summary>
+    public void Clear()
+    {
+        f_Items.Clear();
+        f_Current = default;
+    }
+
     #endregion
 }

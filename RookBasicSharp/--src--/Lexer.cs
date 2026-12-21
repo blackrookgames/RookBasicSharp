@@ -544,6 +544,56 @@ public class Lexer : IReadOnlyList<Token>
         throw new BasicException("Already at first token.", f_Current.Location);
     }
 
+    /// <summary>Attempts to peek at the next token</summary>
+    /// <param name="next">Next token</param>
+    /// <returns>True if successful; false if already at last token</returns>
+    public bool TryPeekNext(out Token next)
+    {
+        if ((f_CurrentIndex + 1) < f_Tokens.Count)
+        {
+            next = f_Tokens[f_CurrentIndex + 1];
+            return true;
+        }
+        next = default;
+        return false;
+    }
+
+    /// <summary>Attempts to peek at the previous token</summary>
+    /// <param name="prev">Previous token</param>
+    /// <returns>True if successful; false if already at first token</returns>
+    public bool TryPeekPrev(out Token prev)
+    {
+        if (f_CurrentIndex > 0)
+        {
+            prev = f_Tokens[f_CurrentIndex - 1];
+            return true;
+        }
+        prev = default;
+        return false;
+    }
+
+    /// <summary>Peeks at the next token</summary>
+    /// <returns>Next token</returns>
+    /// <exception cref="BasicException">
+    ///     Unexpected end of code
+    /// </exception>
+    public Token PeekNext()
+    {
+        if (TryPeekNext(out var token)) return token;
+        throw new BasicException("Unexpected end of code.", f_Current.Location);
+    }
+
+    /// <summary>Peeks at the previous token</summary>
+    /// <returns>Previous token</returns>
+    /// <exception cref="BasicException">
+    ///     Already at first token
+    /// </exception>
+    public Token PeekPrev()
+    {
+        if (TryPeekPrev(out var token)) return token;
+        throw new BasicException("Already at first token.", f_Current.Location);
+    }
+
     /// <summary>Moves to the token at the specified line/column coordinates</summary>
     /// <param name="lineCol">Line/column coordinates</param>
     /// <exception cref="BasicException">

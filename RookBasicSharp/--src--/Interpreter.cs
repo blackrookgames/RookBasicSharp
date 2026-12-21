@@ -15,21 +15,9 @@ public class Interpreter
 
     private static class BICmdFuncs
     {
-        #region nested
-
-        public class BuiltInItem
-        {
-            public InterpreterCommandAction? Command { get; set; }
-            public InterpreterCommandSkip? CommandSkip { get; set; }
-            public InterpreterFunctionAction? Function { get; set; }
-        }
-
-        #endregion
-
         #region fields
 
-        private static Dictionary<string, InterpreterCommand>? f_BuildInCommands = null;
-        private static Dictionary<string, InterpreterFunction>? f_BuildInFunctions = null;
+        private static CallableContext? f_BuiltIns = null;
 
         #endregion
 
@@ -101,7 +89,7 @@ public class Interpreter
                 BindingFlags.Instance | 
                 BindingFlags.Public | 
                 BindingFlags.NonPublic;
-            if (f_BuildInCommands is null || f_BuildInFunctions is null)
+            if (f_BuiltIns is null)
             {
                 // Get types
                 Type[] types;
@@ -110,7 +98,9 @@ public class Interpreter
                 catch
                 { types = [typeof(BuiltIns)]; }
                 // Loop thru types
-                Dictionary<string, BuiltInItem> builtIns = [];
+                CallableContext callables = [];
+                Dictionary<CallableHeader, CallableSpecial> specialActions = [];
+                Dictionary<CallableHeader, CallableSkip> specialSkips = [];
                 foreach (var type in types)
                 {
                     // Loop thru methods
@@ -119,44 +109,35 @@ public class Interpreter
                         var attr = method.GetCustomAttribute<BuiltInAttribute>();
                         if (attr is not null)
                         {
-                            // Get or create dictionary entry
-                            if (!builtIns.TryGetValue(attr.Name, out var item))
+                            // Is this a regular command/function?
+                            if (MM_TryDelegate<CallableAction>(method, out var cmdAction))
                             {
-                                item = new();
-                                builtIns.Add(attr.Name, item);
+                                var header = CallableHeader.CreateRegular(
+                                    attr.Name, attr.InputCount, attr.OutputCount);
+                                if (!callables.TryAdd(new(header, cmdAction)))
+                                    throw MM_BadMethod(method, $"{header} already defined.");
                             }
-                            // Is this a command action?
-                            if (MM_TryDelegate<InterpreterCommandAction>(method, out var cmdAction))
+                            // No! Is this a special action?
+                            else if (MM_TryDelegate<CallableSpecial>(method, out var cmdSpec))
                             {
-                                if (item.Command is not null)
+                                var header = CallableHeader.CreateSpecial(attr.Name);
+                                if (!specialActions.TryAdd(header, cmdSpec))
                                 {
                                     throw MM_BadMethod(method, string.Format(
-                                        "Command action already defined for {0}.",
+                                        "Special action already defined for {0}.",
                                         attr.Name));
                                 }
-                                item.Command = cmdAction;
                             }
-                            // No! Is this a command-skip action?
-                            else if (MM_TryDelegate<InterpreterCommandSkip>(method, out var cmdSkip))
+                            // No! Is this a special-skip action?
+                            else if (MM_TryDelegate<CallableSkip>(method, out var cmdSkip))
                             {
-                                if (item.CommandSkip is not null)
+                                var header = CallableHeader.CreateSpecial(attr.Name);
+                                if (!specialSkips.TryAdd(header, cmdSkip))
                                 {
                                     throw MM_BadMethod(method, string.Format(
-                                        "Command-skip action already defined for {0}.",
+                                        "Special-skip action already defined for {0}.",
                                         attr.Name));
                                 }
-                                item.CommandSkip = cmdSkip;
-                            }
-                            // No! Is this a function action?
-                            else if (MM_TryDelegate<InterpreterFunctionAction>(method, out var funcAction))
-                            {
-                                if (item.Function is not null)
-                                {
-                                    throw MM_BadMethod(method, string.Format(
-                                        "Function action already defined for {0}.",
-                                        attr.Name));
-                                }
-                                item.Function = funcAction;
                             }
                             // No!
                             else
@@ -167,22 +148,17 @@ public class Interpreter
                     }
                 }
                 // Add build-in commands/functions
-                f_BuildInCommands = new(StringComparer.OrdinalIgnoreCase);
-                f_BuildInFunctions = new(StringComparer.OrdinalIgnoreCase);
-                foreach ((var name, var item) in builtIns)
+                f_BuiltIns = [];
+                f_BuiltIns.EnsureCapacity(callables.Count + specialActions.Count);
+                foreach (var callable in callables)
                 {
-                    // Command
-                    if (item.Command is not null || item.CommandSkip is not null)
-                    {
-                        if (item.Command is null)
-                            throw new Exception($"Missing command action for {name}.");
-                        if (item.CommandSkip is null)
-                            throw new Exception($"Missing command-skip action for {name}.");
-                        f_BuildInCommands.Add(name, new(name, item.Command, item.CommandSkip));
-                    }
-                    // Function
-                    if (item.Function is not null)
-                        f_BuildInFunctions.Add(name, new(name, item.Function));
+                    f_BuiltIns.Add(callable);
+                }
+                foreach ((var header, var action) in specialActions)
+                {
+                    if (!specialSkips.TryGetValue(header, out var skip))
+                        throw new Exception($"Missing special-skip action for {header.Name}.");
+                    f_BuiltIns.Add(new(header, action, skip));
                 }
             }
         }
@@ -191,30 +167,17 @@ public class Interpreter
 
         #region methods
 
-        /// <summary>Adds the built-in BASIC commands to the specified collection</summary>
-        /// <param name="collection">Command collection</param>
+        /// <summary>Adds the built-in commands/functions to the specified context</summary>
+        /// <param name="context">Context</param>
         /// <exception cref="ArgumentNullException">
-        ///     <paramref name="collection"/> is null
+        ///     <paramref name="context"/> is null
         /// </exception>
-        public static void AddBuiltInCommands(InterpreterCommandCollection collection)
+        public static void AddBuiltIns(CallableContext context)
         {
-            ArgumentNullException.ThrowIfNull(collection);
+            ArgumentNullException.ThrowIfNull(context);
             MM_EnsureBuiltInsExist();
-            foreach (var command in f_BuildInCommands!.Values)
-                collection.TryAdd(command.Name, command.Action, command.Skip);
-        }
-
-        /// <summary>Adds the built-in BASIC functions to the specified collection</summary>
-        /// <param name="collection">Function collection</param>
-        /// <exception cref="ArgumentNullException">
-        ///     <paramref name="collection"/> is null
-        /// </exception>
-        public static void AddBuiltInFunctions(InterpreterFunctionCollection collection)
-        {
-            ArgumentNullException.ThrowIfNull(collection);
-            MM_EnsureBuiltInsExist();
-            foreach (var function in f_BuildInFunctions!.Values)
-                collection.TryAdd(function.Name, function.Action);
+            foreach (var callable in f_BuiltIns!)
+                context.TryAdd(callable);
         }
 
         #endregion
@@ -231,11 +194,9 @@ public class Interpreter
     {
         f_InStream = (inStream is null) ? Console.In : inStream;
         f_OutStream = (outStream is null) ? Console.Out : outStream;
-        f_Variables = new(this);
-        f_Commands = new(this);
-        f_Functions = new(this);
-        BICmdFuncs.AddBuiltInCommands(f_Commands);
-        BICmdFuncs.AddBuiltInFunctions(f_Functions);
+        f_Variables = [];
+        f_Callables = [];
+        BICmdFuncs.AddBuiltIns(f_Callables);
     }
 
     #endregion
@@ -245,9 +206,8 @@ public class Interpreter
     private readonly TextReader f_InStream;
     private readonly TextWriter f_OutStream;
 
-    private readonly InterpreterVariableCollection f_Variables;
-    private readonly InterpreterCommandCollection f_Commands;
-    private readonly InterpreterFunctionCollection f_Functions;
+    private readonly VariableContext f_Variables;
+    private readonly CallableContext f_Callables;
 
     #endregion
 
@@ -259,14 +219,11 @@ public class Interpreter
     /// <summary>Stream for text output</summary>
     public TextWriter OutStream => f_OutStream;
 
-    /// <summary>Defined variables</summary>
-    public InterpreterVariableCollection Variables => f_Variables;
+    /// <summary>Global variables</summary>
+    public VariableContext Variables => f_Variables;
 
-    /// <summary>Commands</summary>
-    public InterpreterCommandCollection Commands => f_Commands;
-
-    /// <summary>Functions</summary>
-    public InterpreterFunctionCollection Functions => f_Functions;
+    /// <summary>Global commands/functions</summary>
+    public CallableContext Callables => f_Callables;
 
     #endregion
 

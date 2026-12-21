@@ -16,12 +16,12 @@ public static class BuiltIns
     ///     An error occurred
     /// </exception>
     [BuiltIn("ASSERT")]
-    public static void Assert(IInterpreterCommandContext context)
+    public static void Assert(ICallableSpecialContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
         bool success = (bool)context.Expression();
         if (success) return;
-        throw new BasicException("Assertion fault.", context.Keyword.Location);
+        throw new BasicException("Assertion fault.");
     }
 
     /// <summary>Skips the ASSERT command</summary>
@@ -33,7 +33,7 @@ public static class BuiltIns
     ///     An error occurred
     /// </exception>
     [BuiltIn("ASSERT")]
-    public static void Assert(IInterpreterCommandSkipContext context)
+    public static void Assert(ICallableSkipContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
         context.SkipExpression();
@@ -52,7 +52,7 @@ public static class BuiltIns
     ///     An error occurred
     /// </exception>
     [BuiltIn("PRINT")]
-    public static void Print(IInterpreterCommandContext context)
+    public static void Print(ICallableSpecialContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
         bool newline = true;
@@ -93,7 +93,7 @@ public static class BuiltIns
     ///     An error occurred
     /// </exception>
     [BuiltIn("PRINT")]
-    public static void Print(IInterpreterCommandSkipContext context)
+    public static void Print(ICallableSkipContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
         while (!context.Lexer.Current.IsEOLOrColon())
@@ -133,20 +133,21 @@ public static class BuiltIns
     ///     An error occurred
     /// </exception>
     [BuiltIn("INPUT")]
-    public static void Input(IInterpreterCommandContext context)
+    public static void Input(ICallableSpecialContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
         while (true)
         {
             context.Match(TokenType.Identifier);
-            var valueRef = context.Variables.GetOrCreate(context.Lexer.Current.Operand);
+
+            var @var = context.GetOrCreateVariable(context.Lexer.Current.Operand);
             string? input = context.InStream.ReadLine();
 
             // try to parse as decimal, if failed read value as string
             if (Value.TryParseReal(input, out Value d))
-                valueRef.Value = d;
+                @var.ValueRef.Value = d;
             else
-                valueRef.Value = new($"{input}");
+                @var.ValueRef.Value = new($"{input}");
 
             context.Lexer.Next();
             if (context.Lexer.Current.Type != TokenType.Comma) break;
@@ -163,7 +164,7 @@ public static class BuiltIns
     ///     An error occurred
     /// </exception>
     [BuiltIn("INPUT")]
-    public static void Input(IInterpreterCommandSkipContext context)
+    public static void Input(ICallableSkipContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
         while (true)
@@ -188,11 +189,12 @@ public static class BuiltIns
     /// <exception cref="BasicException">
     ///     An error occurred
     /// </exception>
-    [BuiltIn("STR")]
-    public static Value Str(IInterpreterFunctionContext context)
+    [BuiltIn("STR", 1, 1)]
+    public static void Str(ICallableActionContext context)
     {
         CmdFuncUtil.CheckArgCount(context, 1);
-        return context.Arguments[0].Convert(ValueType.String);
+        CmdFuncUtil.CheckOutArgCount(context, 1);
+        context.Output[0].Value = context.Input[0].Convert(ValueType.String);
     }
 
     #endregion
@@ -208,11 +210,12 @@ public static class BuiltIns
     /// <exception cref="BasicException">
     ///     An error occurred
     /// </exception>
-    [BuiltIn("NUM")]
-    public static Value Num(IInterpreterFunctionContext context)
+    [BuiltIn("NUM", 1, 1)]
+    public static void Num(ICallableActionContext context)
     {
         CmdFuncUtil.CheckArgCount(context, 1);
-        return context.Arguments[0].Convert(ValueType.Real);
+        CmdFuncUtil.CheckOutArgCount(context, 1);
+        context.Output[0].Value = context.Input[0].Convert(ValueType.Real);
     }
 
     #endregion
@@ -228,11 +231,12 @@ public static class BuiltIns
     /// <exception cref="BasicException">
     ///     An error occurred
     /// </exception>
-    [BuiltIn("ISSTR")]
-    public static Value IsStr(IInterpreterFunctionContext context)
+    [BuiltIn("ISSTR", 1, 1)]
+    public static void IsStr(ICallableActionContext context)
     {
         CmdFuncUtil.CheckArgCount(context, 1);
-        return new(context.Arguments[0].Type == ValueType.String);
+        CmdFuncUtil.CheckOutArgCount(context, 1);
+        context.Output[0].Value = new Value(context.Input[0].Type == ValueType.String);
     }
 
     #endregion
@@ -248,11 +252,12 @@ public static class BuiltIns
     /// <exception cref="BasicException">
     ///     An error occurred
     /// </exception>
-    [BuiltIn("ISNUM")]
-    public static Value IsNum(IInterpreterFunctionContext context)
+    [BuiltIn("ISNUM", 1, 1)]
+    public static void IsNum(ICallableActionContext context)
     {
         CmdFuncUtil.CheckArgCount(context, 1);
-        return new(context.Arguments[0].Type == ValueType.Real);
+        CmdFuncUtil.CheckOutArgCount(context, 1);
+        context.Output[0].Value = new Value(context.Input[0].Type == ValueType.Real);
     }
 
     #endregion
@@ -268,11 +273,12 @@ public static class BuiltIns
     /// <exception cref="BasicException">
     ///     An error occurred
     /// </exception>
-    [BuiltIn("ISARR")]
-    public static Value IsArr(IInterpreterFunctionContext context)
+    [BuiltIn("ISARR", 1, 1)]
+    public static void IsArr(ICallableActionContext context)
     {
         CmdFuncUtil.CheckArgCount(context, 1);
-        return new(context.Arguments[0].Type == ValueType.Array);
+        CmdFuncUtil.CheckOutArgCount(context, 1);
+        context.Output[0].Value = new Value(context.Input[0].Type == ValueType.Array);
     }
 
     #endregion
@@ -288,11 +294,12 @@ public static class BuiltIns
     /// <exception cref="BasicException">
     ///     An error occurred
     /// </exception>
-    [BuiltIn("ABS")]
-    public static Value Abs(IInterpreterFunctionContext context)
+    [BuiltIn("ABS", 1, 1)]
+    public static void Abs(ICallableActionContext context)
     {
         CmdFuncUtil.CheckArgCount(context, 1);
-        return new Value(Math.Abs(context.Arguments[0].AsReal()));
+        CmdFuncUtil.CheckOutArgCount(context, 1);
+        context.Output[0].Value = new Value(Math.Abs(context.Input[0].AsReal()));
     }
 
     #endregion
@@ -308,14 +315,15 @@ public static class BuiltIns
     /// <exception cref="BasicException">
     ///     An error occurred
     /// </exception>
-    [BuiltIn("MIN")]
-    public static Value Min(IInterpreterFunctionContext context)
+    [BuiltIn("MIN", -1, 1)]
+    public static void Min(ICallableActionContext context)
     {
         CmdFuncUtil.CheckArgRange(context, min: 2);
-        decimal min = Math.Min(context.Arguments[0].AsReal(), context.Arguments[1].AsReal());
-        for (int i = 2; i < context.Arguments.Count; ++i)
-            min = Math.Min(min, context.Arguments[i].AsReal());
-        return new Value(min);
+        CmdFuncUtil.CheckOutArgCount(context, 1);
+        decimal min = Math.Min(context.Input[0].AsReal(), context.Input[1].AsReal());
+        for (int i = 2; i < context.Input.Count; ++i)
+            min = Math.Min(min, context.Input[i].AsReal());
+        context.Output[0].Value = new Value(min);
     }
 
     #endregion
@@ -331,14 +339,15 @@ public static class BuiltIns
     /// <exception cref="BasicException">
     ///     An error occurred
     /// </exception>
-    [BuiltIn("MAX")]
-    public static Value Max(IInterpreterFunctionContext context)
+    [BuiltIn("MAX", -1, 1)]
+    public static void Max(ICallableActionContext context)
     {
         CmdFuncUtil.CheckArgRange(context, min: 2);
-        decimal max = Math.Max(context.Arguments[0].AsReal(), context.Arguments[1].AsReal());
-        for (int i = 2; i < context.Arguments.Count; ++i)
-            max = Math.Max(max, context.Arguments[i].AsReal());
-        return new Value(max);
+        CmdFuncUtil.CheckOutArgCount(context, 1);
+        decimal max = Math.Max(context.Input[0].AsReal(), context.Input[1].AsReal());
+        for (int i = 2; i < context.Input.Count; ++i)
+            max = Math.Max(max, context.Input[i].AsReal());
+        context.Output[0].Value = new Value(max);
     }
 
     #endregion
@@ -354,11 +363,12 @@ public static class BuiltIns
     /// <exception cref="BasicException">
     ///     An error occurred
     /// </exception>
-    [BuiltIn("NOT")]
-    public static Value Not(IInterpreterFunctionContext context)
+    [BuiltIn("NOT", 1, 1)]
+    public static void Not(ICallableActionContext context)
     {
         CmdFuncUtil.CheckArgCount(context, 1);
-        return new Value(context.Arguments[0].AsReal() == 0 ? 1 : 0);
+        CmdFuncUtil.CheckOutArgCount(context, 1);
+        context.Output[0].Value = new Value(context.Input[0].AsReal() == 0 ? 1 : 0);
     }
 
     #endregion
@@ -374,16 +384,20 @@ public static class BuiltIns
     /// <exception cref="BasicException">
     ///     An error occurred
     /// </exception>
-    [BuiltIn("LEN")]
-    public static Value Len(IInterpreterFunctionContext context)
+    [BuiltIn("LEN", -1, 1)]
+    public static void Len(ICallableActionContext context)
     {
         CmdFuncUtil.CheckArgRange(context, min: 1, max: 2);
-        if (context.Arguments.Count > 1)
+        CmdFuncUtil.CheckOutArgCount(context, 1);
+        if (context.Input.Count > 1)
         {
-            var index = CmdFuncUtil.ConvertToInt(context.Arguments[1]);
-            return context.Arguments[0].DimLength(index);
+            var index = CmdFuncUtil.ConvertToInt(context.Input[1]);
+            context.Output[0].Value = context.Input[0].DimLength(index);
         }
-        return context.Arguments[0].Length();
+        else
+        {
+            context.Output[0].Value = context.Input[0].Length();
+        }
     }
 
     #endregion
@@ -398,30 +412,14 @@ public static class BuiltIns
     /// <exception cref="BasicException">
     ///     An error occurred
     /// </exception>
-    [BuiltIn("PUSH")]
-    public static void Push(IInterpreterCommandContext context)
+    [BuiltIn("PUSH", 2, 0)]
+    public static void Push(ICallableActionContext context)
     {
-        ArgumentNullException.ThrowIfNull(context);
-        (var args, var _)=context.GetArguments();
-        CmdFuncUtil.CheckArgCount(args, 2);
-        args[0].AsArray().Add(args[1]);
+        CmdFuncUtil.CheckArgCount(context, 2);
+        CmdFuncUtil.CheckOutArgCount(context, 0);
+        context.Input[0].AsArray().Add(context.Input[1]);
     }
 
-    /// <summary>Skips the PUSH command</summary>
-    /// <param name="context">Command context</param>
-    /// <exception cref="ArgumentNullException">
-    ///     <paramref name="context"/> is null
-    /// </exception>
-    /// <exception cref="BasicException">
-    ///     An error occurred
-    /// </exception>
-    [BuiltIn("PUSH")]
-    public static void Push(IInterpreterCommandSkipContext context)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        context.SkipArguments();
-    }
-    
     #endregion
     
     #region INSERT
@@ -434,63 +432,31 @@ public static class BuiltIns
     /// <exception cref="BasicException">
     ///     An error occurred
     /// </exception>
-    [BuiltIn("INSERT")]
-    public static void Insert(IInterpreterCommandContext context)
+    [BuiltIn("INSERT", 3, 0)]
+    public static void Insert(ICallableActionContext context)
     {
-        ArgumentNullException.ThrowIfNull(context);
-        // Get arguments
-        (var args, var _)=context.GetArguments();
-        CmdFuncUtil.CheckArgCount(args, 3);
-        // Get array
-        var array = args[0].AsArray();
-        // Get index
-        var index = CmdFuncUtil.ConvertToInt(args[1]);
+        CmdFuncUtil.CheckArgCount(context, 3);
+        CmdFuncUtil.CheckOutArgCount(context, 0);
+        var array = context.Input[0].AsArray();
+        var index = CmdFuncUtil.ConvertToInt(context.Input[1]);
         CmdFuncUtil.CheckIndexRange(index, array.Length);
-        // Insert
-        array.Insert(index, args[2]);
+        array.Insert(index, context.Input[2]);
     }
 
-    /// <summary>Skips the INSERT command</summary>
-    /// <param name="context">Command context</param>
-    /// <exception cref="ArgumentNullException">
-    ///     <paramref name="context"/> is null
-    /// </exception>
-    /// <exception cref="BasicException">
-    ///     An error occurred
-    /// </exception>
-    [BuiltIn("INSERT")]
-    public static void Insert(IInterpreterCommandSkipContext context)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        context.SkipArguments();
-    }
-    
     #endregion
     
     #region POP
 
-    /// <summary>POP command</summary>
-    /// <param name="context">Command context</param>
-    /// <exception cref="ArgumentNullException">
-    ///     <paramref name="context"/> is null
-    /// </exception>
-    /// <exception cref="BasicException">
-    ///     An error occurred
-    /// </exception>
-    [BuiltIn("POP")]
-    public static void Pop(IInterpreterCommandContext context)
+    private static Value MM_Pop(ICallableActionContext context)
     {
-        ArgumentNullException.ThrowIfNull(context);
-        // Get arguments
-        (var args, var _)=context.GetArguments();
-        CmdFuncUtil.CheckArgRange(args, min: 1, max: 2);
+        CmdFuncUtil.CheckArgRange(context, min: 1, max: 2);
         // Get array
-        var array = args[0].AsArray();
+        var array = context.Input[0].AsArray();
         // Get index
         int index;
-        if (args.Count > 1)
+        if (context.Input.Count > 1)
         {
-            index = CmdFuncUtil.ConvertToInt(args[1]);
+            index = CmdFuncUtil.ConvertToInt(context.Input[1]);
             CmdFuncUtil.CheckIndexRange(index, array.Length);
         }
         else
@@ -500,10 +466,10 @@ public static class BuiltIns
             index = array.Length - 1;
         }
         // Pop
-        array.Remove(index);
+        return array.Remove(index);
     }
 
-    /// <summary>Skips the POP command</summary>
+    /// <summary>POP command</summary>
     /// <param name="context">Command context</param>
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="context"/> is null
@@ -511,13 +477,13 @@ public static class BuiltIns
     /// <exception cref="BasicException">
     ///     An error occurred
     /// </exception>
-    [BuiltIn("POP")]
-    public static void Pop(IInterpreterCommandSkipContext context)
+    [BuiltIn("POP", -1, 1)]
+    public static void Pop(ICallableActionContext context)
     {
-        ArgumentNullException.ThrowIfNull(context);
-        context.SkipArguments();
+        CmdFuncUtil.CheckOutArgCount(context, 1);
+        context.Output[0].Value = MM_Pop(context);
     }
-    
+
     /// <summary>POP function</summary>
     /// <param name="context">Function context</param>
     /// <returns>Popgth of input content</returns>
@@ -527,27 +493,11 @@ public static class BuiltIns
     /// <exception cref="BasicException">
     ///     An error occurred
     /// </exception>
-    [BuiltIn("POP")]
-    public static Value Pop(IInterpreterFunctionContext context)
+    [BuiltIn("POP", -1, 0)]
+    public static void Pop_Func(ICallableActionContext context)
     {
-        CmdFuncUtil.CheckArgRange(context, min: 1, max: 2);
-        // Get array
-        var array = context.Arguments[0].AsArray();
-        // Get index
-        int index;
-        if (context.Arguments.Count > 1)
-        {
-            index = CmdFuncUtil.ConvertToInt(context.Arguments[1]);
-            CmdFuncUtil.CheckIndexRange(index, array.Length - 1);
-        }
-        else
-        {
-            if (array.Length == 0)
-                throw new BasicException("Array is empty.");
-            index = array.Length - 1;
-        }
-        // Pop
-        return array.Remove(index);
+        CmdFuncUtil.CheckOutArgCount(context, 0);
+        MM_Pop(context);
     }
 
     #endregion
@@ -562,31 +512,13 @@ public static class BuiltIns
     /// <exception cref="BasicException">
     ///     An error occurred
     /// </exception>
-    [BuiltIn("ERASE")]
-    public static void Erase(IInterpreterCommandContext context)
+    [BuiltIn("ERASE", 1, 0)]
+    public static void Erase(ICallableActionContext context)
     {
-        ArgumentNullException.ThrowIfNull(context);
-        // Get arguments
-        (var args, var _)=context.GetArguments();
-        CmdFuncUtil.CheckArgCount(args, 1);
-        // Clear array
-        args[0].AsArray().Clear();
+        CmdFuncUtil.CheckArgCount(context, 1);
+        CmdFuncUtil.CheckOutArgCount(context, 0);
+        context.Input[0].AsArray().Clear();
     }
 
-    /// <summary>Skips the ERASE command</summary>
-    /// <param name="context">Command context</param>
-    /// <exception cref="ArgumentNullException">
-    ///     <paramref name="context"/> is null
-    /// </exception>
-    /// <exception cref="BasicException">
-    ///     An error occurred
-    /// </exception>
-    [BuiltIn("ERASE")]
-    public static void Erase(IInterpreterCommandSkipContext context)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        context.SkipArguments();
-    }
-    
     #endregion
 }
