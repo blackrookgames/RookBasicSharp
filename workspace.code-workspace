@@ -1,11 +1,11 @@
 {
 	"folders": [
 		{
-			"path": "../../.."
+			"path": "."
 		}
 	],
 	"settings": {
-		"dotnet.defaultSolution": "RookBasicSharp.slnx",
+    	"dotnet.defaultSolution": "RookBasicSharp.slnx",
 		"explorer.fileNesting.patterns": {
 			"*.cs": "${capture}.*.cs,${capture}.designer.cs,${capture}.g.cs,${capture}.generated.cs,${capture}.run.json,${capture}.settings.json,${capture}.settings.*.json"
 		},

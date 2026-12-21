@@ -27,8 +27,8 @@ internal partial class InterpreterContext
         /// <summary>Lexical analyzer</summary>
         public Lexer Lexer { get; }
 
-        /// <summary>Pre-scope stack</summary>
-        public QuickStack<PreScope> Stack { get; }
+        /// <summary>Scope source stack</summary>
+        public QuickStack<ScopeDef1Src> Stack { get; }
 
         #endregion
     }

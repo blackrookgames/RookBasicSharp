@@ -7,8 +7,8 @@ namespace RookBasicSharp;
 
 internal partial class InterpreterContext
 {
-    /// <summary>Represents pre-interpretation local variable data</summary>
-    private class PreLocalVars : IReadOnlyCollection<string>
+    /// <summary>Represents local variable data source</summary>
+    private class LocalVarsSrc : IReadOnlyCollection<string>
     {
         #region fields
 

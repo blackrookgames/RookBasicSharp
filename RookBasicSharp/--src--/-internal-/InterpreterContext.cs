@@ -1,12 +1,8 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Collections.Immutable;
-using System.IO;
 using System.Linq;
-using System.Net.Sockets;
 using System.Runtime.CompilerServices;
-using System.Text;
 
 namespace RookBasicSharp;
 
@@ -18,8 +14,9 @@ internal partial class InterpreterContext
     ///     Assume
     ///     <br/>- <paramref name="interpreter"/> is not null
     ///     <br/>- <paramref name="code"/> is not null
+    ///     <br/>- <paramref name="stackSize"/> &gt; 0
     /// </remarks>
-    private InterpreterContext(Interpreter interpreter, string code)
+    private InterpreterContext(Interpreter interpreter, string code, int stackSize)
     {
         f_Interpreter = interpreter;
         f_Lexer = new(code);
@@ -218,7 +215,7 @@ internal partial class InterpreterContext
     ///     Assume
     ///     <br/>- <paramref name="lexer"/> is not null
     /// </remarks>
-    private static PreScope MM_Extract(Lexer lexer)
+    private static ScopeDef1Src MM_Extract(Lexer lexer)
     {
         ExtractionContext context = new(lexer);
         context.Stack.Push(new());
@@ -286,7 +283,7 @@ internal partial class InterpreterContext
         context.Lexer.Next();
         // Get header
         CallableHeader header;
-        PreScope newScope = new() { Def = defTok.Location, };
+        ScopeDef1Src newScope = new() { Def = defTok.Location, };
         if (context.Lexer.Current.Type == TokenType.LParen)
         {
             context.Lexer.Next();
@@ -473,7 +470,7 @@ internal partial class InterpreterContext
     ///     <br/>- <paramref name="global"/> is not null
     ///     <br/>- <paramref name="interpreter"/> is not null
     /// </remarks>
-    private static PreScope MM_Parse(Lexer lexer, Interpreter interpreter)
+    private static ScopeDef2Src MM_Parse(Lexer lexer, Interpreter interpreter)
     {
         var global = MM_Extract(lexer);
         ParseContext context = new(lexer, global, interpreter.Callables);
@@ -481,22 +478,22 @@ internal partial class InterpreterContext
         void parseThru()
         {
             // Go thru scope
-            context.Lexer.Goto(context.StackCurrent!.Entry);
-            while (context.Lexer.Current.Location < context.StackCurrent!.Exit)
+            context.Lexer.Goto(context.Stack.Current!.Def1.Entry);
+            while (context.Lexer.Current.Location < context.Stack.Current!.Def1.Exit)
             {
-                Token keyword = lexer.Current;
+                Token keyword = context.Lexer.Current;
                 // Is this empty?
                 if (keyword.Type == TokenType.NewLine || keyword.Type == TokenType.Colon)
                 {
-                    lexer.TryNext();
+                    context.Lexer.TryNext();
                     continue;
                 }
                 // No! Evaluate current statement.
-                lexer.Next();
+                context.Lexer.Next();
                 switch (keyword.Type)
                 {
                     case TokenType.Identifier:
-                        if (lexer.Current.Type == TokenType.Colon)
+                        if (context.Lexer.Current.Type == TokenType.Colon)
                             MM_Parse_Label(context);
                         else
                             MM_Parse_Command(context);
@@ -555,16 +552,16 @@ internal partial class InterpreterContext
                 }
             }
             // Go thru nested scopes
-            foreach (var scope in context.StackCurrent!.Nested.Values)
+            foreach (var scope in context.Stack.Current!.Nested.Values)
             {
-                context.Push(scope);
+                context.Stack.Push(scope);
                 parseThru();
-                context.Pop();
+                context.Stack.Pop();
             }
         }
         parseThru();
         // Return global scope
-        return global;
+        return context.Global;
     }
 
     /// <remarks>Assume<br/>- <paramref name="context"/> is not null</remarks>
@@ -703,12 +700,16 @@ internal partial class InterpreterContext
                 context.Lexer.Next();
                 var argc = MM_ParseArguments(context, TokenType.RParen);
                 var header = CallableHeader.CreateRegular(id.Operand, argc, 1);
-                if (context.TryFindCallable(header, out var compatible) && (!compatible.Special))
+
+
+                if (CallableUtil.TryFind(
+                    context.Stack.Current!.StackCallables, header, out var compatible
+                    ) && (!compatible.Special))
                 {
                     // Overwrite whatevers currently there (for example, call added when determining 
                     // whether or not a statement was a command or an implicit LET statement)
-                    context.StackCurrent!.Calls.Remove(id.Location);
-                    context.StackCurrent!.Calls.Add(id.Location, compatible);
+                    context.Stack.Current!.Calls.Remove(id.Location);
+                    context.Stack.Current!.Calls.Add(id.Location, compatible);
                 }
             }
         }
@@ -739,7 +740,15 @@ internal partial class InterpreterContext
 
     #region scope
 
-    private void MM_PushScope(ScopeDef def, IReadOnlyList<ValueRef> output)
+    /// <remarks>
+    ///     Assume
+    ///     <br/>- <paramref name="def"/> is not null
+    ///     <br/>- <paramref name="input"/> is not null
+    ///     <br/>- <paramref name="output"/> is not null
+    /// </remarks>
+    private void MM_PushScope(ScopeDef def, 
+        IReadOnlyList<Value> input, 
+        IReadOnlyList<ValueRef> output)
     {
         // Adjust variables
         List<Variable> addedVariables = [];
@@ -767,7 +776,7 @@ internal partial class InterpreterContext
             f_Callables.Add(callable);
         }
         // Create scope
-        Scope scope = new(def, output, new(
+        Scope scope = new(def, input, output, new(
             new(addedVariables, removedVariables),
             new(addedCallables, removedCallables)));
         // Push to stack
@@ -1222,11 +1231,12 @@ internal partial class InterpreterContext
         (int inputCount, int outputCount) = MM_ParseArguments(context, false);
         if (inputCount < 0) goto special;
         header = CallableHeader.CreateRegular(id.Operand, inputCount, outputCount);
-        if (context.TryFindCallable(header, out var compatible))
+        if (CallableUtil.TryFind(
+            context.Stack.Current!.StackCallables, header, out var compatible))
         {
             if (!compatible.Special)
             {
-                context.StackCurrent!.Calls.Add(id.Location, compatible);
+                context.Stack.Current!.Calls.Add(id.Location, compatible);
                 return;
             }
         }
@@ -1237,7 +1247,7 @@ internal partial class InterpreterContext
         {
             context.Lexer.Goto(restore.Location);
             special.Skip(context.SkipContext);
-            context.StackCurrent!.Calls.Add(id.Location, header);
+            context.Stack.Current!.Calls.Add(id.Location, header);
             return;
         }
         goto invalid;
@@ -1248,9 +1258,12 @@ internal partial class InterpreterContext
         return;
         // This is invalid
     invalid:
-        if (!context.ContainsCallable(id.Operand))
-            throw new BasicException($"Unknown command: {id.Operand.UpCase()}.", id.Location);
-        throw new BasicException($"Invalid syntax for {id.Operand.UpCase()}.", id.Location);
+        foreach (var callable in context.Stack.Current!.StackCallables)
+        {
+            if (callable.Name != id.Operand) continue;
+            throw new BasicException($"Invalid syntax for {id.Operand.UpCase()}.", id.Location);
+        }
+        throw new BasicException($"Unknown command: {id.Operand.UpCase()}.", id.Location);
     }
 
     private void MM_Exec_Command()
@@ -1279,20 +1292,20 @@ internal partial class InterpreterContext
         var id = context.Lexer.PeekPrev();
         // Is this a potential command call?
         var header = CallableHeader.CreateRegular(id.Operand, 0, 0);
-        if (context.TryFindCallable(header, out var _))
+        if (CallableUtil.TryFind(context.Stack.Current!.StackCallables!, header, out _))
         {
             MM_Parse_Command(context);
             return;
         }
-        // Make sure if/for stack is empty
-        if (context.StackCurrent!.ExtractionStack.Count > 0)
+        // Make sure level is 0
+        if (context.Stack.Current!.BlockStack.Count > 0)
         {
             throw new BasicException(string.Format("Label declared in {0} block.",
-                context.StackCurrent!.ExtractionStack.Current.Type.UpCase()), 
+                context.Stack.Current!.BlockStack.Current.UpCase()), 
                 id.Location);
         }
         // Add label
-        if (!context.StackCurrent!.Labels.TryAdd(id.Operand, context.Lexer.Current.Location))
+        if (!context.Stack.Current!.Labels.TryAdd(id.Operand, context.Lexer.Current.Location))
             throw new BasicException($"{id.Operand} label already exists.", id.Location);
         // Next
         context.Lexer.Next();
@@ -1455,7 +1468,8 @@ internal partial class InterpreterContext
     /// <remarks>Assume<br/>- <paramref name="context"/> is not null</remarks>
     private static void MM_Parse_Def(ParseContext context)
     {
-        var defend = context.Redirects[context.Lexer.PeekPrev().Location];
+        var defend = context.Stack.Current!.Def1.Redirects[
+            context.Lexer.PeekPrev().Location];
         context.Lexer.Goto(defend);
     }
 
@@ -1487,7 +1501,7 @@ internal partial class InterpreterContext
     private static void MM_Parse_If(ParseContext context)
     {
         // Push to stack
-        context.StackCurrent!.ExtractionStack.Push(context.Lexer.PeekPrev());
+        context.Stack.Current!.BlockStack.Push(context.Lexer.PeekPrev().Type);
         // Find rest of statement
         MM_ParseExpression(context);
         MM_Match(context.Lexer, TokenType.Then);
@@ -1535,8 +1549,8 @@ internal partial class InterpreterContext
     private static void MM_Parse_Else(ParseContext context)
     {
         // Update stack
-        context.StackCurrent!.ExtractionStack.Pop();
-        context.StackCurrent!.ExtractionStack.Push(context.Lexer.PeekPrev());
+        context.Stack.Current!.BlockStack.Pop();
+        context.Stack.Current!.BlockStack.Push(context.Lexer.PeekPrev().Type);
     }
 
     private void MM_Exec_Else()
@@ -1554,8 +1568,8 @@ internal partial class InterpreterContext
     private static void MM_Parse_ElseIf(ParseContext context)
     {
         // Update stack
-        context.StackCurrent!.ExtractionStack.Pop();
-        context.StackCurrent!.ExtractionStack.Push(context.Lexer.PeekPrev());
+        context.Stack.Current!.BlockStack.Pop();
+        context.Stack.Current!.BlockStack.Push(context.Lexer.PeekPrev().Type);
         // Find rest of statement
         MM_ParseExpression(context);
         MM_Match(context.Lexer, TokenType.Then);
@@ -1586,7 +1600,7 @@ internal partial class InterpreterContext
     private static void MM_Parse_EndIf(ParseContext context)
     {
         // Pop from stack
-        context.StackCurrent!.ExtractionStack.Pop();
+        context.Stack.Current!.BlockStack.Pop();
     }
 
     private void MM_Exec_EndIf() { }
@@ -1599,7 +1613,7 @@ internal partial class InterpreterContext
     private static void MM_Parse_For(ParseContext context)
     {
         // Push to stack
-        context.StackCurrent!.ExtractionStack.Push(context.Lexer.PeekPrev());
+        context.Stack.Current!.BlockStack.Push(context.Lexer.PeekPrev().Type);
         // Variable
         MM_Match(context.Lexer, TokenType.Identifier);
         context.Lexer.Next();
@@ -1668,7 +1682,7 @@ internal partial class InterpreterContext
     private static void MM_Parse_Next(ParseContext context)
     {
         // Pop from stack
-        context.StackCurrent!.ExtractionStack.Pop();
+        context.Stack.Current!.BlockStack.Pop();
         // Is there a variable next to NEXT?
         if (context.Lexer.Current.Type == TokenType.Identifier)
             context.Lexer.Next();
@@ -1768,17 +1782,21 @@ internal partial class InterpreterContext
     ///     <br/>or<br/>
     ///     <paramref name="code"/> is null
     /// </exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///     <paramref name="stackSize"/> is negative or zero
+    /// </exception>
     /// <exception cref="BasicException">
     ///     An error occurred
     /// </exception>
-    public static void Execute(Interpreter interpreter, string code)
+    public static void Execute(Interpreter interpreter, string code, int stackSize)
     {
         ArgumentNullException.ThrowIfNull(interpreter);
         ArgumentNullException.ThrowIfNull(code);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(stackSize);
         // Create context
-        InterpreterContext context = new(interpreter, code);
+        InterpreterContext context = new(interpreter, code, stackSize);
         // Execute
-        context.MM_PushScope(context.f_Global, []);
+        context.MM_PushScope(context.f_Global, [], []);
         context.MM_Execute();
         context.MM_PopScope();
         // Update interpreter

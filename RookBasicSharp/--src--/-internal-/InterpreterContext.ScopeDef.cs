@@ -19,7 +19,7 @@ internal partial class InterpreterContext
         ///     <br/>or<br/>
         ///     <paramref name="src"/> is null
         /// </exception>
-        public ScopeDef(InterpreterContext context, PreScope src)
+        public ScopeDef(InterpreterContext context, ScopeDef2Src src)
         {
             ArgumentNullException.ThrowIfNull(context);
             try
@@ -27,26 +27,22 @@ internal partial class InterpreterContext
                 // Context
                 Context = context;
                 // Def, Entry, Exit
-                Def = src.Def;
-                Entry = src.Entry;
-                Exit = src.Exit;
+                Def = src.Def1.Def;
+                Entry = src.Def1.Entry;
+                Exit = src.Def1.Exit;
                 // Local Vars
-                LocalVars = src.LocalVars.GetVars();
-                InputVars = src.LocalVars.GetInput();
+                LocalVars = [..src.Def1.LocalVars];
+                InputVars = src.Def1.LocalVars.Input;
                 // Ifs, Fors
-                Ifs = src.Ifs.ToImmutableDictionary();
-                Fors = src.Fors.ToImmutableDictionary();
+                Ifs = src.Def1.Ifs;
+                Fors = src.Def1.Fors;
                 // Nested, Redirects, Callables
                 Nested = new Dictionary<CallableHeader, ScopeDef>(
                     from kvp in src.Nested
                     select new KeyValuePair<CallableHeader, ScopeDef>(
                         kvp.Key, new(context, kvp.Value))
                     ).ToImmutableDictionary();
-                Redirects = new Dictionary<LineColumnCoord, LineColumnCoord>(
-                    from kvp in Nested
-                    select new KeyValuePair<LineColumnCoord, LineColumnCoord>(
-                        kvp.Value.Def, kvp.Value.Exit)
-                    ).ToImmutableDictionary();
+                Redirects = src.Def1.Redirects;
                 Callables = [.. 
                     from kvp in Nested
                     select new Callable(kvp.Key, kvp.Value.MM_Run)];
@@ -85,7 +81,7 @@ internal partial class InterpreterContext
         {
             ArgumentNullException.ThrowIfNull(actionContext);
             // Push to stack
-            Context.MM_PushScope(this, actionContext.Output);
+            Context.MM_PushScope(this, actionContext.Input, actionContext.Output);
             // Set input
             var inputCount = Math.Min(InputVars.Length, actionContext.Input.Count);
             for (var i = 0; i < inputCount; ++i)

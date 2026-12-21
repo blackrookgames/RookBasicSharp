@@ -13,18 +13,6 @@ internal partial class InterpreterContext
 
         /// <remarks>
         ///     Assume
-        ///     <br/>- <paramref name="scope"/> is not null
-        ///     <br/>- <paramref name="addedCallables"/> is not null
-        /// </remarks>
-        private readonly struct StackItem(PreScope scope, 
-            IReadOnlyList<CallableHeader> addedCallables)
-        {
-            public PreScope Scope { get; } = scope;
-            public IReadOnlyList<CallableHeader> AddedCallables { get; } = addedCallables;
-        }
-
-        /// <remarks>
-        ///     Assume
         ///     <br/>- <paramref name="parseContext"/> is not null
         /// </remarks>
         private class SkipContextType(ParseContext parseContext) : ICallableSkipContext
@@ -39,10 +27,9 @@ internal partial class InterpreterContext
 
         #region init
 
-
         /// <summary>Initializer for <see cref="ParseContext"/></summary>
         /// <param name="lexer">Lexical analyzer</param>
-        /// <param name="global">Global scope</param>
+        /// <param name="global">Global scope source</param>
         /// <param name="callables">Global callables</param>
         /// <exception cref="ArgumentNullException">
         ///     <paramref name="lexer"/> is null
@@ -51,38 +38,32 @@ internal partial class InterpreterContext
         ///     <br/>or<br/>
         ///     <paramref name="callables"/> is null
         /// </exception>
-        public ParseContext(Lexer lexer, PreScope global, IEnumerable<Callable> callables)
+        public ParseContext(Lexer lexer, ScopeDef1Src global, IEnumerable<Callable> callables)
         {
             ArgumentNullException.ThrowIfNull(lexer);
             ArgumentNullException.ThrowIfNull(global);
             try
             {
                 // Lexer
-                f_Lexer = lexer;
+                Lexer = lexer;
                 // Global
-                f_Global = global;
+                Global = new(global, [], 
+                    from callable in callables
+                    select callable.Header);
                 // Stack
-                f_Stack = new();
-                // Callables/Specials
-                f_Callables = [];
-                f_Specials = [];
+                Stack = new();
+                // Specials
+                CallableContext specials = [];
                 foreach (var callable in callables)
                 {
-                    f_Callables.Add(callable.Header);
                     if (callable.Header.Special)
-                        f_Specials.TryAdd(callable);
+                        specials.TryAdd(callable);
                 }
-                Specials = f_Specials.AsReadOnly();
-                // Redirects
-                f_Redirects = new Dictionary<LineColumnCoord, LineColumnCoord>(
-                    from callable in f_Global.Nested
-                    select new KeyValuePair<LineColumnCoord, LineColumnCoord>(
-                        callable.Value.Def, callable.Value.Exit)
-                    ).ToImmutableDictionary();
+                Specials = specials.AsReadOnly();
                 // SkipContext
-                f_SkipContext = new(this);
+                SkipContext = new SkipContextType(this);
                 // Push global scope to stack
-                Push(f_Global);
+                Stack.Push(Global);
             }
             catch when (callables is null)
             { throw new ArgumentNullException(nameof(callables)); }
@@ -90,115 +71,22 @@ internal partial class InterpreterContext
 
         #endregion
 
-        #region fields
-
-        private readonly Lexer f_Lexer;
-        private readonly PreScope f_Global;
-        private readonly QuickStack<StackItem> f_Stack;
-        private readonly HashSet<CallableHeader> f_Callables;
-        private readonly CallableContext f_Specials;
-        private readonly ImmutableDictionary<LineColumnCoord, LineColumnCoord> f_Redirects;
-        private readonly SkipContextType f_SkipContext;
-
-        #endregion
-
         #region properties
 
         /// <summary>Lexical analyzer</summary>
-        public Lexer Lexer => f_Lexer;
+        public Lexer Lexer { get; }
 
         /// <summary>Global scope</summary>
-        public PreScope Global => f_Global;
+        public ScopeDef2Src Global { get; }
 
-        /// <summary>Number of scopes in stack</summary>
-        public int StackCount => f_Stack.Count;
-
-        /// <summary>Current scope in stack</summary>
-        public PreScope? StackCurrent => f_Stack.Current.Scope;
+        /// <summary>Stack</summary>
+        public QuickStack<ScopeDef2Src> Stack { get; }
 
         /// <summary>Special commands</summary>
         public IReadOnlyCallableContext Specials { get; }
-        
-        /// <summary>Point redirects</summary>
-        public ImmutableDictionary<LineColumnCoord, LineColumnCoord> Redirects => f_Redirects;
 
-        public ICallableSkipContext SkipContext => f_SkipContext;
-
-        #endregion
-
-        #region methods
-
-        /// <summary>Pushes a scope onto the stack</summary>
-        /// <param name="scope">Scope to push</param>
-        /// <exception cref="ArgumentNullException">
-        ///     <paramref name="scope"/> is null
-        /// </exception>
-        public void Push(PreScope scope)
-        {
-            try
-            {
-                // Gather callables
-                List<CallableHeader> localCallables = [..
-                    from nestedScope in scope.Nested
-                    where !f_Callables.Contains(nestedScope.Key)
-                    select nestedScope.Key];
-                // Add callables
-                foreach (var callable in localCallables)
-                    f_Callables.Add(callable);
-                // Push
-                f_Stack.Push(new(scope, localCallables));
-            }
-            catch when (scope is null)
-            { throw new ArgumentNullException(nameof(scope)); }
-        }
-
-        /// <summary>Pops the last scope from the stack</summary>
-        /// <returns>Popped scope</returns>
-        /// <exception cref="InvalidOperationException">
-        ///     Nothing to pop off the stack
-        /// </exception>
-        public PreScope Pop()
-        {
-            var item = f_Stack.Pop();
-            // Remove added callables
-            foreach (var callable in item.AddedCallables)
-                f_Callables.Remove(callable);
-            // Return
-            return item.Scope;
-        }
-
-        /// <summary>
-        ///     Attempts to find a command/function header that's compatible with the given header
-        /// </summary>
-        /// <param name="header">Header</param>
-        /// <param name="compatible">Compatible header</param>
-        /// <returns>Whether or not successful</returns>
-        public bool TryFindCallable(CallableHeader header, out CallableHeader compatible)
-        {
-            return CallableUtil.TryFind(f_Callables, header, out compatible);
-        }
-
-        /// <summary>
-        ///     Checks whether or not there's a command/function with the specified header
-        /// </summary>
-        /// <param name="header">Header</param>
-        /// <returns>Whether or not there's a command/function with the specified header</returns>
-        public bool ContainsCallable(CallableHeader header)
-        {
-            return f_Callables.Contains(header);
-        }
-
-        /// <summary>
-        ///     Checks whether or not there are any commands/functions with the specified name
-        /// </summary>
-        /// <param name="name">Command/function name</param>
-        /// <returns>
-        ///     Whether or not there are any commands/functions with the specified name
-        /// </returns>
-        public bool ContainsCallable(string name)
-        {
-            return f_Callables.Any(c => c.Name == name);
-        }
+        /// <summary>Skip context</summary>
+        public ICallableSkipContext SkipContext { get; }
 
         #endregion
     }

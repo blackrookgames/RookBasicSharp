@@ -231,18 +231,31 @@ public class Interpreter
 
     /// <summary>Executes the specified BASIC code</summary>
     /// <param name="code">Code to execute</param>
+    /// <param name="stackSize">Stack size</param>
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="code"/> is null
+    /// </exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///     <paramref name="stackSize"/> is negative or zero
     /// </exception>
     /// <exception cref="BasicException">
     ///     An error occurred
     /// </exception>
-    public void Execute(string code)
+    public void Execute(string code, int stackSize = 512)
     {
         try
-        { InterpreterContext.Execute(this, code); }
+        {
+            InterpreterContext.Execute(this, code, stackSize);
+        }
         catch when (code is null)
-        { throw new ArgumentNullException(nameof(code)); }
+        {
+            throw new ArgumentNullException(nameof(code));
+        }
+        catch when (stackSize <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(stackSize), 
+                "Stack size must be greater than zero.");
+        }
     }
 
     #endregion
