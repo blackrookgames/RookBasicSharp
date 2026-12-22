@@ -72,16 +72,16 @@ public static class BuiltIns
             else if (context.Lexer.Current.Type == TokenType.Comma)
             {
                 context.Lexer.Next();
-                context.OutStream.Write('\t');
+                context.Interpreter.OutStream.Write('\t');
             }
             // No!
             else
             {
-                context.OutStream.Write(context.Expression().ToString());
+                context.Interpreter.OutStream.Write(context.Expression().ToString());
             }
         }
         if (newline)
-            context.OutStream.WriteLine();
+            context.Interpreter.OutStream.WriteLine();
     }
     
     /// <summary>Skips the PRINT command</summary>
@@ -141,7 +141,7 @@ public static class BuiltIns
             context.Match(TokenType.Identifier);
 
             var @var = context.GetOrCreateVariable(context.Lexer.Current.Operand);
-            string? input = context.InStream.ReadLine();
+            string? input = context.Interpreter.InStream.ReadLine();
 
             // try to parse as decimal, if failed read value as string
             if (Value.TryParseReal(input, out Value d))
@@ -182,7 +182,6 @@ public static class BuiltIns
 
     /// <summary>STR function</summary>
     /// <param name="context">Function context</param>
-    /// <returns>Input converted to string</returns>
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="context"/> is null
     /// </exception>
@@ -203,7 +202,6 @@ public static class BuiltIns
 
     /// <summary>NUM function</summary>
     /// <param name="context">Function context</param>
-    /// <returns>Input converted to number</returns>
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="context"/> is null
     /// </exception>
@@ -224,7 +222,6 @@ public static class BuiltIns
 
     /// <summary>ISSTR function</summary>
     /// <param name="context">Function context</param>
-    /// <returns>Whether or not the input is a string</returns>
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="context"/> is null
     /// </exception>
@@ -245,7 +242,6 @@ public static class BuiltIns
 
     /// <summary>ISNUM function</summary>
     /// <param name="context">Function context</param>
-    /// <returns>Whether or not the input is a number</returns>
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="context"/> is null
     /// </exception>
@@ -266,7 +262,6 @@ public static class BuiltIns
 
     /// <summary>ISARR function</summary>
     /// <param name="context">Function context</param>
-    /// <returns>Whether or not the input is an array</returns>
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="context"/> is null
     /// </exception>
@@ -287,7 +282,6 @@ public static class BuiltIns
 
     /// <summary>ABS function</summary>
     /// <param name="context">Function context</param>
-    /// <returns>Absolute value of input</returns>
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="context"/> is null
     /// </exception>
@@ -308,7 +302,6 @@ public static class BuiltIns
 
     /// <summary>MIN function</summary>
     /// <param name="context">Function context</param>
-    /// <returns>Minimum input value</returns>
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="context"/> is null
     /// </exception>
@@ -332,7 +325,6 @@ public static class BuiltIns
 
     /// <summary>MAX function</summary>
     /// <param name="context">Function context</param>
-    /// <returns>Maximum input value</returns>
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="context"/> is null
     /// </exception>
@@ -356,7 +348,6 @@ public static class BuiltIns
 
     /// <summary>NOT function</summary>
     /// <param name="context">Function context</param>
-    /// <returns>Inverse of input</returns>
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="context"/> is null
     /// </exception>
@@ -377,7 +368,6 @@ public static class BuiltIns
 
     /// <summary>LEN function</summary>
     /// <param name="context">Function context</param>
-    /// <returns>Length of input content</returns>
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="context"/> is null
     /// </exception>
@@ -486,7 +476,6 @@ public static class BuiltIns
 
     /// <summary>POP function</summary>
     /// <param name="context">Function context</param>
-    /// <returns>Popgth of input content</returns>
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="context"/> is null
     /// </exception>
@@ -518,6 +507,90 @@ public static class BuiltIns
         CmdFuncUtil.CheckArgCount(context, 1);
         CmdFuncUtil.CheckOutArgCount(context, 0);
         context.Input[0].AsArray().Clear();
+    }
+
+    #endregion
+
+    #region ARGV
+
+    /// <summary>ARGV function</summary>
+    /// <param name="context">Function context</param>
+    /// <exception cref="ArgumentNullException">
+    ///     <paramref name="context"/> is null
+    /// </exception>
+    /// <exception cref="BasicException">
+    ///     An error occurred
+    /// </exception>
+    [BuiltIn("ARGV", 1, 1)]
+    public static void ArgV(ICallableActionContext context)
+    {
+        CmdFuncUtil.CheckArgCount(context, 1);
+        CmdFuncUtil.CheckOutArgCount(context, 1);
+        var index = CmdFuncUtil.ConvertToInt(context.Input[0]);
+        CmdFuncUtil.CheckIndexRange(index, context.Scope.Input.Count - 1);
+        context.Output[0].Value = context.Scope.Input[index];
+    }
+
+    #endregion
+    
+    #region ARGC
+
+    /// <summary>ARGC function</summary>
+    /// <param name="context">Function context</param>
+    /// <exception cref="ArgumentNullException">
+    ///     <paramref name="context"/> is null
+    /// </exception>
+    /// <exception cref="BasicException">
+    ///     An error occurred
+    /// </exception>
+    [BuiltIn("ARGC", 0, 1)]
+    public static void ArgC(ICallableActionContext context)
+    {
+        CmdFuncUtil.CheckArgCount(context, 0);
+        CmdFuncUtil.CheckOutArgCount(context, 1);
+        context.Output[0].Value = new(context.Scope.Input.Count);
+    }
+
+    #endregion
+    
+    #region OUTV
+
+    /// <summary>OUTV command</summary>
+    /// <param name="context">Function context</param>
+    /// <exception cref="ArgumentNullException">
+    ///     <paramref name="context"/> is null
+    /// </exception>
+    /// <exception cref="BasicException">
+    ///     An error occurred
+    /// </exception>
+    [BuiltIn("OUTV", 2, 0)]
+    public static void OutV(ICallableActionContext context)
+    {
+        CmdFuncUtil.CheckArgCount(context, 2);
+        CmdFuncUtil.CheckOutArgCount(context, 0);
+        var index = CmdFuncUtil.ConvertToInt(context.Input[0]);
+        CmdFuncUtil.CheckIndexRange(index, context.Scope.Output.Count - 1);
+        context.Scope.Output[index].Value = context.Input[1];
+    }
+
+    #endregion
+    
+    #region OUTC
+
+    /// <summary>OUTC function</summary>
+    /// <param name="context">Function context</param>
+    /// <exception cref="ArgumentNullException">
+    ///     <paramref name="context"/> is null
+    /// </exception>
+    /// <exception cref="BasicException">
+    ///     An error occurred
+    /// </exception>
+    [BuiltIn("OUTC", 0, 1)]
+    public static void OutC(ICallableActionContext context)
+    {
+        CmdFuncUtil.CheckArgCount(context, 0);
+        CmdFuncUtil.CheckOutArgCount(context, 1);
+        context.Output[0].Value = new(context.Scope.Output.Count);
     }
 
     #endregion

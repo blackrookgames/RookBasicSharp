@@ -6,21 +6,15 @@ namespace RookBasicSharp;
 /// <summary>Represents the context for a special command</summary>
 public interface ICallableSpecialContext
 {
-    /// <summary>Stream for user input</summary>
-    public TextReader InStream { get; }
+    /// <summary>Interpreter information</summary>
+    public ICallableInterpreter Interpreter { get; }
 
-    /// <summary>Stream for text output</summary>
-    public TextWriter OutStream { get; }
-
+    /// <summary>Scope information</summary>
+    public ICallableScope Scope { get; }
+    
     /// <summary>Lexical analyzer</summary>
     public Lexer Lexer { get; }
 
-    /// <summary>Variables</summary>
-    public IROVariableCollection Variables { get; }
-
-    /// <summary>Commands/functions</summary>
-    public IROCallableCollection Callables { get; }
-    
     /// <summary>
     ///     Gets the variable with the specified name, 
     ///     creating it if it doesn't exist

@@ -7,31 +7,31 @@ internal partial class InterpreterContext
 {
     /// <remarks>
     ///     Assume
-    ///     <br/>- <paramref name="context"/> is not null
+    ///     <br/>- <paramref name="scope"/> is not null
     /// </remarks>
-    private class CallableSpecialContext(InterpreterContext context) : ICallableSpecialContext
+    private class CallableSpecialContext(Scope scope) : ICallableSpecialContext
     {
-        private readonly InterpreterContext f_Context = context;
-        public TextReader InStream => f_Context.f_Interpreter.InStream;
-        public TextWriter OutStream => f_Context.f_Interpreter.OutStream;
-        public Lexer Lexer => f_Context.f_Lexer;
-        public IROVariableCollection Variables { get; } = context.f_Variables;
-        public IROCallableCollection Callables { get; } = context.f_Callables;
+        public Scope Scope { get; } = scope;
+        public CallableInterpreter Interpreter => Scope.Def.Context.f_CallableInterpreter;
+        public Lexer Lexer => Scope.Def.Context.f_Lexer;
 
         public Variable GetOrCreateVariable(string name)
         {
             ArgumentNullException.ThrowIfNull(name);
-            return f_Context.MM_GetOrCreateVar(name);
+            return Scope.Def.Context.MM_GetOrCreateVar(name);
         }
 
         public Value Expression()
         {
-            return f_Context.MM_ExecExpression();
+            return Scope.Def.Context.MM_ExecExpression();
         }
 
         public void Match(TokenType type)
         {
-            MM_Match(f_Context.f_Lexer, type);
+            MM_Match(Scope.Def.Context.f_Lexer, type);
         }
+
+        ICallableScope ICallableSpecialContext.Scope => Scope;
+        ICallableInterpreter ICallableSpecialContext.Interpreter => Interpreter;
     }
 }

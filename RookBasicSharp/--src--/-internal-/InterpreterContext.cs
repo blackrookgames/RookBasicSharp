@@ -21,6 +21,7 @@ internal partial class InterpreterContext
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(stackSize, paramName: stackSizeParam);
         // Interpreter
         f_Interpreter = interpreter;
+        f_CallableInterpreter = new(this);
         // Lexer
         f_Lexer = new(code);
         // Global
@@ -61,6 +62,7 @@ internal partial class InterpreterContext
     #region fields
 
     private readonly Interpreter f_Interpreter;
+    private readonly CallableInterpreter f_CallableInterpreter;
     private readonly Lexer f_Lexer;
     private readonly ScopeDef f_Global;
 
@@ -981,7 +983,7 @@ internal partial class InterpreterContext
                 // Gather arguments
                 var args = MM_ExecArguments(TokenType.RParen);
                 // Call function
-                CallableActionContext context = new(this, args, [new ValueRef()]);
+                CallableActionContext context = new(f_Stack.Current!, args, [new ValueRef()]);
                 MM_Run(id, () => f_Callables[call].Run(context));
                 array = context.Output[0].Value;
             }
@@ -1111,7 +1113,7 @@ internal partial class InterpreterContext
                 // Gather arguments
                 var args = MM_ExecArguments(TokenType.RParen);
                 // Call function
-                CallableActionContext context = new(this, args, [new ValueRef()]);
+                CallableActionContext context = new(f_Stack.Current!, args, [new ValueRef()]);
                 MM_Run(id, () => f_Callables[call].Run(context));
                 prim = context.Output[0].Value;
             }
@@ -1162,14 +1164,14 @@ internal partial class InterpreterContext
         // Is this a special command?
         if (header.Special)
         {
-            CallableSpecialContext context = new(this);
+            CallableSpecialContext context = new(f_Stack.Current!);
             f_Callables[header].Run(context);
         }
         // No!
         else
         {
             (var input, var output) = MM_ExecArguments();
-            CallableActionContext context = new(this, input, output);
+            CallableActionContext context = new(f_Stack.Current!, input, output);
             f_Callables[header].Run(context);
         }
     }

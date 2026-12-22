@@ -7,17 +7,11 @@ namespace RookBasicSharp;
 /// <summary>Represents the context for a callable action</summary>
 public interface ICallableActionContext
 {
-    /// <summary>Stream for user input</summary>
-    public TextReader InStream { get; }
+    /// <summary>Interpreter information</summary>
+    public ICallableInterpreter Interpreter { get; }
 
-    /// <summary>Stream for text output</summary>
-    public TextWriter OutStream { get; }
-
-    /// <summary>Variables</summary>
-    public IROVariableCollection Variables { get; }
-
-    /// <summary>Commands/functions</summary>
-    public IROCallableCollection Callables { get; }
+    /// <summary>Scope information</summary>
+    public ICallableScope Scope { get; }
     
     /// <summary>Input</summary>
     public IReadOnlyList<Value> Input { get; }

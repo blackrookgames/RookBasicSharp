@@ -13,12 +13,24 @@ internal partial class InterpreterContext
     /// </remarks>
     private class Scope(ScopeDef def, 
         IReadOnlyList<Value> input, 
-        IReadOnlyList<ValueRef> output)
+        IReadOnlyList<ValueRef> output) :
+        ICallableScope
     {
+        #region properties
+
         public ScopeDef Def { get; } = def;
         public IReadOnlyList<Value> Input { get; } = input;
         public IReadOnlyList<ValueRef> Output { get; } = output;
         public QuickStack<LineColumnCoord> SubStack { get; } = new();
         public QuickStack<ForStackItem> ForStack { get; } = new();
+
+        #endregion
+
+        #region ICallableScope
+
+        IROVariableCollection ICallableScope.Variables => Def.Context.f_Variables;
+        IROCallableCollection ICallableScope.Callables => Def.Context.f_Callables;
+
+        #endregion
     }
 }
