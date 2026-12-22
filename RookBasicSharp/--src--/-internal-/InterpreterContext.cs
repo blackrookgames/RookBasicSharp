@@ -11,22 +11,30 @@ internal partial class InterpreterContext
 {
     #region init
 
-    /// <remarks>
-    ///     Assume
-    ///     <br/>- <paramref name="interpreter"/> is not null
-    ///     <br/>- <paramref name="code"/> is not null
-    ///     <br/>- <paramref name="stackSize"/> &gt; 0
-    /// </remarks>
-    private InterpreterContext(Interpreter interpreter, string code, int stackSize)
+    private InterpreterContext(Interpreter interpreter, string code, int stackSize,
+        [CallerArgumentExpression(nameof(interpreter))] string? interpreterParam = null,
+        [CallerArgumentExpression(nameof(code))] string? codeParam = null,
+        [CallerArgumentExpression(nameof(stackSize))] string? stackSizeParam = null)
     {
+        ArgumentNullException.ThrowIfNull(interpreter, paramName: interpreterParam);
+        ArgumentNullException.ThrowIfNull(code, paramName: codeParam);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(stackSize, paramName: stackSizeParam);
+        // Interpreter
         f_Interpreter = interpreter;
+        // Lexer
         f_Lexer = new(code);
+        // Global
         f_Global = ScopeDef.Create(this, 
             MM_Parse(f_Lexer, f_Interpreter), 
             f_Interpreter.Callables);
-        f_Variables = [..interpreter.Variables];
-        f_Callables = [..interpreter.Callables];
-        f_Stack = new();
+        // Variables
+        f_Variables = new(MM_GetStackVars(f_Global), stackSize);
+        foreach (var variable in f_Interpreter.Variables)
+            f_Variables.Heap.TryAdd(variable);
+        // Callables
+        f_Callables = new(MM_GetCallables(f_Global), stackSize);
+        // Stack
+        f_Stack = new(stackSize);
     }
 
     #endregion
@@ -56,9 +64,9 @@ internal partial class InterpreterContext
     private readonly Lexer f_Lexer;
     private readonly ScopeDef f_Global;
 
-    private readonly VariableContext f_Variables;
-    private readonly CallableContext f_Callables;
-    private readonly QuickStack<Scope> f_Stack;
+    private readonly VariableStack f_Variables;
+    private readonly CallableStack f_Callables;
+    private readonly FixedStack<Scope> f_Stack;
 
     #endregion
 
@@ -133,12 +141,47 @@ internal partial class InterpreterContext
     /// </remarks>
     private Variable MM_GetOrCreateVar(string name)
     {
-        if (!f_Variables.TryGet(name, out var variable))
+        return f_Variables.GetOrCreate(name);
+    }
+
+    /// <remarks>
+    ///     Assume
+    ///     <br/>- <paramref name="global"/> is not null 
+    /// </remarks>
+    private static HashSet<string> MM_GetStackVars(ScopeDef global)
+    {
+        HashSet<string> variables = [];
+        void getVariables(ScopeDef scope)
         {
-            variable = new(name);
-            f_Variables.Add(variable);
+            foreach (var variable in scope.VisibleVariables)
+                variables.Add(variable);
+            foreach (var nestedScope in scope.Nested.Values)
+                getVariables(nestedScope);
         }
-        return variable;
+        try
+        { getVariables(global); return variables; }
+        catch when (global is null)
+        { throw new ArgumentNullException(nameof(global)); }
+    }
+
+    /// <remarks>
+    ///     Assume
+    ///     <br/>- <paramref name="global"/> is not null 
+    /// </remarks>
+    private static HashSet<CallableHeader> MM_GetCallables(ScopeDef global)
+    {
+        HashSet<CallableHeader> headers = [];
+        void getCallables(ScopeDef scope)
+        {
+            foreach (var callable in scope.VisibleCallables)
+                headers.Add(callable.Header);
+            foreach (var nestedScope in scope.Nested.Values)
+                getCallables(nestedScope);
+        }
+        try
+        { getCallables(global); return headers; }
+        catch when (global is null)
+        { throw new ArgumentNullException(nameof(global)); }
     }
 
     #endregion
@@ -154,7 +197,7 @@ internal partial class InterpreterContext
         try
         { action(); }
         catch (BasicException e) when (e.Line <= 0)
-        { throw new BasicException(e.BaseMessage, token.Location); }
+        { throw;throw new BasicException(e.BaseMessage, token.Location); }
     }
 
     /// <remarks>
@@ -754,28 +797,11 @@ internal partial class InterpreterContext
         IReadOnlyList<ValueRef> output)
     {
         // Adjust variables
-        List<Variable> addedVariables = [];
-        List<Variable> removedVariables = [];
-        foreach (var variable in def.LocalVars)
-        {
-            // Remove existing
-            if (f_Variables.Remove(variable, out var removed))
-                removedVariables.Add(removed);
-            // Add new
-            Variable added = new(variable);
-            addedVariables.Add(added);
-            f_Variables.Add(added);
-        }
+        f_Variables.Push(def.VisibleVariables);
         // Adjust commands/functions
-        List<Callable> addedCallables = [];
-        List<Callable> removedCallables = [];
-        f_Callables.Clear();
-        foreach (var callable in def.VisibleCallables)
-            f_Callables.Add(callable);
+        f_Callables.Push(def.VisibleCallables);
         // Create scope
-        Scope scope = new(def, input, output, new(
-            new(addedVariables, removedVariables),
-            new(addedCallables, removedCallables)));
+        Scope scope = new(def, input, output);
         // Push to stack
         f_Stack.Push(scope);
     }
@@ -784,15 +810,9 @@ internal partial class InterpreterContext
     {
         Scope scope = f_Stack.Pop();
         // Adjust commands/functions
-        foreach (var callable in scope.PushInfo.Callables.Added)
-            f_Callables.Remove(callable.Header);
-        foreach (var callable in scope.PushInfo.Callables.Removed)
-            f_Callables.Add(callable);
+        f_Callables.Pop();
         // Adjust variables
-        foreach (var variable in scope.PushInfo.Variables.Added)
-            f_Variables.Remove(variable.Name);
-        foreach (var variable in scope.PushInfo.Variables.Removed)
-            f_Variables.Add(variable);
+        f_Variables.Pop();
         // Return
         return scope;
     }
@@ -807,7 +827,7 @@ internal partial class InterpreterContext
         try 
         { RuntimeHelpers.EnsureSufficientExecutionStack(); }
         catch
-        { throw new BasicException("Stack overflow.", f_Stack.Current!.Def.Def); }
+        { throw new BasicException("Out of memory.", f_Stack.Current!.Def.Def); }
         // Execute
         var @return = f_Lexer.Current.Location;
         f_Lexer.Goto(f_Stack.Current!.Def.Entry);
@@ -1785,8 +1805,6 @@ internal partial class InterpreterContext
     /// </exception>
     public static void Dump(Interpreter interpreter, string code, TextWriter? output)
     {
-        ArgumentNullException.ThrowIfNull(interpreter);
-        ArgumentNullException.ThrowIfNull(code);
         // Create context
         InterpreterContext context = new(interpreter, code, 1);
         // Dump global
@@ -1809,9 +1827,6 @@ internal partial class InterpreterContext
     /// </exception>
     public static void Execute(Interpreter interpreter, string code, int stackSize)
     {
-        ArgumentNullException.ThrowIfNull(interpreter);
-        ArgumentNullException.ThrowIfNull(code);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(stackSize);
         // Create context
         InterpreterContext context = new(interpreter, code, stackSize);
         // Execute

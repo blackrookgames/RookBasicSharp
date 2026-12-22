@@ -13,13 +13,11 @@ internal partial class InterpreterContext
     /// </remarks>
     private class Scope(ScopeDef def, 
         IReadOnlyList<Value> input, 
-        IReadOnlyList<ValueRef> output, 
-        PushInfo pushInfo)
+        IReadOnlyList<ValueRef> output)
     {
         public ScopeDef Def { get; } = def;
         public IReadOnlyList<Value> Input { get; } = input;
         public IReadOnlyList<ValueRef> Output { get; } = output;
-        public PushInfo PushInfo { get; } = pushInfo;
         public QuickStack<LineColumnCoord> SubStack { get; } = new();
         public QuickStack<ForStackItem> ForStack { get; } = new();
     }

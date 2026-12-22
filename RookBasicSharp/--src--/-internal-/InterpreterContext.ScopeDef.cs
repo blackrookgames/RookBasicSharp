@@ -83,7 +83,7 @@ internal partial class InterpreterContext
         #region fields
 
         private readonly ImmutableHashSet<CallableHeader> f_VisibleCallableHeaders;
-        private IReadOnlyCallableContext f_VisibleCallables;
+        private IROCallableCollection f_VisibleCallables;
 
         #endregion
 
@@ -101,7 +101,7 @@ internal partial class InterpreterContext
         public ImmutableDictionary<string, LineColumnCoord> Labels { get; }
         public ImmutableDictionary<LineColumnCoord, CallableHeader> Calls { get; }
         public ImmutableHashSet<string> VisibleVariables { get; }
-        public IReadOnlyCallableContext VisibleCallables => f_VisibleCallables;
+        public IROCallableCollection VisibleCallables => f_VisibleCallables;
 
         #endregion
 
@@ -132,7 +132,7 @@ internal partial class InterpreterContext
                 try
                 {
                     // Callables
-                    CallableContext callables = [];
+                    CallableCollection callables = [];
                     foreach ((var header, var scope) in Nested)
                         callables.TryAdd(new(header, scope.MM_Run));
                     foreach (var outerCallable in outerCallables)

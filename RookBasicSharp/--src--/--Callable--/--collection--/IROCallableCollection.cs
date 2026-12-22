@@ -4,8 +4,8 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace RookBasicSharp;
 
-/// <summary>Represents a read-only context of callable commands/functions</summary>
-public interface IReadOnlyCallableContext : IReadOnlyCollection<Callable>
+/// <summary>Represents a read-only collection of callable commands/functions</summary>
+public interface IROCallableCollection : IReadOnlyCollection<Callable>
 {
     /// <summary>
     ///     Checks whether or not a command/function with the specified header exists

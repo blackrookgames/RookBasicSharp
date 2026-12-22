@@ -5,27 +5,27 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace RookBasicSharp;
 
-/// <summary>Represents a context of callable commands/functions</summary>
-public class CallableContext : IReadOnlyCallableContext
+/// <summary>Represents a collection of callable commands/functions</summary>
+public class CallableCollection : IROCallableCollection
 {
     #region nested
 
     /// <remarks>
     ///     Assume
-    ///     <br/>- <paramref name="context"/> is not null
+    ///     <br/>- <paramref name="collection"/> is not null
     /// </remarks>
-    private class ReadOnly(CallableContext context) : IReadOnlyCallableContext
+    private class ReadOnly(CallableCollection collection) : IROCallableCollection
     {
-        private readonly CallableContext f_Context = context;
+        private readonly CallableCollection f_Collection = collection;
         public Callable this[CallableHeader header] => 
-            f_Context[header];
+            f_Collection[header];
         public bool Exists(CallableHeader header) => 
-            f_Context.Exists(header);
+            f_Collection.Exists(header);
         public bool TryGet(CallableHeader header, [MaybeNullWhen(false)] out Callable callable) =>
-            f_Context.TryGet(header, out callable);
-        public int Count => f_Context.Count;
-        public IEnumerator<Callable> GetEnumerator() => f_Context.GetEnumerator();
-        IEnumerator IEnumerable.GetEnumerator() => f_Context.GetEnumerator();
+            f_Collection.TryGet(header, out callable);
+        public int Count => f_Collection.Count;
+        public IEnumerator<Callable> GetEnumerator() => f_Collection.GetEnumerator();
+        IEnumerator IEnumerable.GetEnumerator() => f_Collection.GetEnumerator();
     }
 
     #endregion
@@ -38,9 +38,9 @@ public class CallableContext : IReadOnlyCallableContext
 
     #region methods
 
-    /// <summary>Creates a read-only wrapper for the context</summary>
-    /// <returns>Created a read-only wrapper for the context</returns>
-    public IReadOnlyCallableContext AsReadOnly() => 
+    /// <summary>Creates a read-only wrapper for the collection</summary>
+    /// <returns>Created a read-only wrapper for the collection</returns>
+    public IROCallableCollection AsReadOnly() => 
         new ReadOnly(this);
 
     /// <summary>
@@ -113,7 +113,7 @@ public class CallableContext : IReadOnlyCallableContext
 
     #endregion
 
-    #region IReadOnlyCallableContext
+    #region IReadOnlyCallableCollection
 
     /// <inheritdoc/>
     public Callable this[CallableHeader header]

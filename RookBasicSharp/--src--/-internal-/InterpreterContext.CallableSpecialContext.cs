@@ -15,8 +15,8 @@ internal partial class InterpreterContext
         public TextReader InStream => f_Context.f_Interpreter.InStream;
         public TextWriter OutStream => f_Context.f_Interpreter.OutStream;
         public Lexer Lexer => f_Context.f_Lexer;
-        public IReadOnlyVariableContext Variables { get; } = context.f_Variables;
-        public IReadOnlyCallableContext Callables { get; } = context.f_Callables;
+        public IROVariableCollection Variables { get; } = context.f_Variables;
+        public IROCallableCollection Callables { get; } = context.f_Callables;
 
         public Variable GetOrCreateVariable(string name)
         {

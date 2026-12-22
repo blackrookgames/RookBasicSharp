@@ -53,7 +53,7 @@ internal partial class InterpreterContext
                 // Stack
                 Stack = new();
                 // Specials
-                CallableContext specials = [];
+                CallableCollection specials = [];
                 foreach (var callable in callables)
                 {
                     if (callable.Header.Special)
@@ -83,7 +83,7 @@ internal partial class InterpreterContext
         public QuickStack<ScopeDef2Src> Stack { get; }
 
         /// <summary>Special commands</summary>
-        public IReadOnlyCallableContext Specials { get; }
+        public IROCallableCollection Specials { get; }
 
         /// <summary>Skip context</summary>
         public ICallableSkipContext SkipContext { get; }

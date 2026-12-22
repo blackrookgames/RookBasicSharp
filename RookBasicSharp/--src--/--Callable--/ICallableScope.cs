@@ -8,10 +8,10 @@ namespace RookBasicSharp;
 public interface ICallableScope
 {
     /// <summary>Variables</summary>
-    public IReadOnlyVariableContext Variables { get; }
+    public IROVariableCollection Variables { get; }
 
     /// <summary>Commands/functions</summary>
-    public IReadOnlyCallableContext Callables { get; }
+    public IROCallableCollection Callables { get; }
 
     /// <summary>Scope input</summary>
     public IReadOnlyList<Value> Input { get; }

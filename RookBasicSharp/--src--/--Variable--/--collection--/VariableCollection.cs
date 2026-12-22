@@ -5,27 +5,27 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace RookBasicSharp;
 
-/// <summary>Represents a context of variables</summary>
-public class VariableContext : IReadOnlyVariableContext
+/// <summary>Represents a collection of variables</summary>
+public class VariableCollection : IVariableCollection
 {
     #region nested
 
     /// <remarks>
     ///     Assume
-    ///     <br/>- <paramref name="context"/> is not null
+    ///     <br/>- <paramref name="collection"/> is not null
     /// </remarks>
-    private class ReadOnly(VariableContext context) : IReadOnlyVariableContext
+    private class ReadOnly(VariableCollection collection) : IROVariableCollection
     {
-        private readonly VariableContext f_Context = context;
-        public Variable this[string name] => 
-            f_Context[name];
-        public bool Exists(string name) => 
-            f_Context.Exists(name);
-        public bool TryGet(string name, [MaybeNullWhen(false)] out Variable variable) =>
-            f_Context.TryGet(name, out variable);
-        public int Count => f_Context.Count;
-        public IEnumerator<Variable> GetEnumerator() => f_Context.GetEnumerator();
-        IEnumerator IEnumerable.GetEnumerator() => f_Context.GetEnumerator();
+        private readonly VariableCollection f_Collection = collection;
+        public Variable this[string? name] => 
+            f_Collection[name];
+        public bool Exists(string? name) => 
+            f_Collection.Exists(name);
+        public bool TryGet(string? name, [MaybeNullWhen(false)] out Variable variable) =>
+            f_Collection.TryGet(name, out variable);
+        public int Count => f_Collection.Count;
+        public IEnumerator<Variable> GetEnumerator() => f_Collection.GetEnumerator();
+        IEnumerator IEnumerable.GetEnumerator() => f_Collection.GetEnumerator();
     }
 
     #endregion
@@ -38,9 +38,9 @@ public class VariableContext : IReadOnlyVariableContext
 
     #region methods
 
-    /// <summary>Creates a read-only wrapper for the context</summary>
-    /// <returns>Created a read-only wrapper for the context</returns>
-    public IReadOnlyVariableContext AsReadOnly() => 
+    /// <summary>Creates a read-only wrapper for the collection</summary>
+    /// <returns>Created a read-only wrapper for the collection</returns>
+    public IROVariableCollection AsReadOnly() => 
         new ReadOnly(this);
 
     /// <summary>
@@ -67,19 +67,17 @@ public class VariableContext : IReadOnlyVariableContext
         f_Variables.TrimExcess();
     }
 
-    /// <summary>Attempts to add a variable</summary>
-    /// <param name="variable">Variable</param>
-    /// <returns>Whether or not successful</returns>
+    #endregion
+
+    #region IVariableCollection
+
+    /// <inheritdoc/>
     public bool TryAdd(Variable variable)
     {
         return f_Variables.TryAdd(variable.Name, variable);
     }
 
-    /// <summary>Adds a variable</summary>
-    /// <param name="variable">Variable to add</param>
-    /// <exception cref="ArgumentException">
-    ///     A variable with the same name already exists
-    /// </exception>
+    /// <inheritdoc/>
     public void Add(Variable variable)
     {
         if (TryAdd(variable)) return;
@@ -88,35 +86,26 @@ public class VariableContext : IReadOnlyVariableContext
             nameof(variable));
     }
 
-    /// <summary>Attempts to remove a variable that matches the specified name</summary>
-    /// <param name="name">Name</param>
-    /// <returns>Whether or not successful</returns>
+    /// <inheritdoc/>
     public bool Remove(string name)
     {
         return Remove(name, out _);
     }
 
-    /// <summary>Attempts to remove a variable that matches the specified name</summary>
-    /// <param name="name">Name</param>
-    /// <param name="variable">Removed variable</param>
-    /// <returns>Whether or not successful</returns>
+    /// <inheritdoc/>
     public bool Remove(string name, [MaybeNullWhen(false)] out Variable variable)
     {
         return f_Variables.Remove(name, out variable);
     }
 
-    /// <summary>Removes all variables</summary>
+    /// <inheritdoc/>
     public void Clear()
     {
         f_Variables.Clear();
     }
 
-    #endregion
-
-    #region IReadOnlyVariableContext
-
     /// <inheritdoc/>
-    public Variable this[string name]
+    public Variable this[string? name]
     {
         get
         {
@@ -127,15 +116,20 @@ public class VariableContext : IReadOnlyVariableContext
     }
 
     /// <inheritdoc/>
-    public bool Exists(string name)
+    public bool Exists(string? name)
     {
-        return f_Variables.ContainsKey(name);
+        if (name is not null)
+            return f_Variables.ContainsKey(name);
+        return false;
     }
 
     /// <inheritdoc/>
-    public bool TryGet(string name, [MaybeNullWhen(false)] out Variable variable)
+    public bool TryGet(string? name, [MaybeNullWhen(false)] out Variable variable)
     {
-        return f_Variables.TryGetValue(name, out variable);
+        if (name is not null)
+            return f_Variables.TryGetValue(name, out variable);
+        variable = default;
+        return false;
     }
 
     /// <summary>Number of variables</summary>

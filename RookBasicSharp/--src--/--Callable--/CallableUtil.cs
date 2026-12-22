@@ -106,7 +106,7 @@ public static class CallableUtil
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="context"/> is null
     /// </exception>
-    public static bool TryFind(this CallableContext context,
+    public static bool TryFind(this CallableCollection context,
         CallableHeader header, [MaybeNullWhen(false)] out Callable callable)
     {
         if (MM_TryFind(context.Exists, header, out var compatible))
@@ -133,7 +133,7 @@ public static class CallableUtil
     /// <exception cref="BasicException">
     ///     Command/function not found
     /// </exception>
-    public static Callable Find(this CallableContext context, CallableHeader header)
+    public static Callable Find(this CallableCollection context, CallableHeader header)
     {
         if (TryFind(context, header, out var callable)) return callable;
         throw new BasicException($"No valid overload for {callable}.");

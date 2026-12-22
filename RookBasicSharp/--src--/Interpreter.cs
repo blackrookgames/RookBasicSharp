@@ -17,7 +17,7 @@ public class Interpreter
     {
         #region fields
 
-        private static CallableContext? f_BuiltIns = null;
+        private static CallableCollection? f_BuiltIns = null;
 
         #endregion
 
@@ -98,7 +98,7 @@ public class Interpreter
                 catch
                 { types = [typeof(BuiltIns)]; }
                 // Loop thru types
-                CallableContext callables = [];
+                CallableCollection callables = [];
                 Dictionary<CallableHeader, CallableSpecial> specialActions = [];
                 Dictionary<CallableHeader, CallableSkip> specialSkips = [];
                 foreach (var type in types)
@@ -172,7 +172,7 @@ public class Interpreter
         /// <exception cref="ArgumentNullException">
         ///     <paramref name="context"/> is null
         /// </exception>
-        public static void AddBuiltIns(CallableContext context)
+        public static void AddBuiltIns(CallableCollection context)
         {
             ArgumentNullException.ThrowIfNull(context);
             MM_EnsureBuiltInsExist();
@@ -206,8 +206,8 @@ public class Interpreter
     private readonly TextReader f_InStream;
     private readonly TextWriter f_OutStream;
 
-    private readonly VariableContext f_Variables;
-    private readonly CallableContext f_Callables;
+    private readonly VariableCollection f_Variables;
+    private readonly CallableCollection f_Callables;
 
     #endregion
 
@@ -220,10 +220,10 @@ public class Interpreter
     public TextWriter OutStream => f_OutStream;
 
     /// <summary>Global variables</summary>
-    public VariableContext Variables => f_Variables;
+    public VariableCollection Variables => f_Variables;
 
     /// <summary>Global commands/functions</summary>
-    public CallableContext Callables => f_Callables;
+    public CallableCollection Callables => f_Callables;
 
     #endregion
 

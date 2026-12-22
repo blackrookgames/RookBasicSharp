@@ -21,8 +21,8 @@ internal partial class InterpreterContext
         private readonly InterpreterContext f_Context = context;
         public TextReader InStream => f_Context.f_Interpreter.InStream;
         public TextWriter OutStream => f_Context.f_Interpreter.OutStream;
-        public IReadOnlyVariableContext Variables { get; } = context.f_Variables.AsReadOnly();
-        public IReadOnlyCallableContext Callables { get; } = context.f_Callables.AsReadOnly();
+        public IROVariableCollection Variables { get; } = context.f_Variables;
+        public IROCallableCollection Callables { get; } = context.f_Callables;
         public IReadOnlyList<Value> Input { set; get; } = input;
         public IReadOnlyList<ValueRef> Output { set; get; } = output;
     }

@@ -14,10 +14,10 @@ public interface ICallableActionContext
     public TextWriter OutStream { get; }
 
     /// <summary>Variables</summary>
-    public IReadOnlyVariableContext Variables { get; }
+    public IROVariableCollection Variables { get; }
 
     /// <summary>Commands/functions</summary>
-    public IReadOnlyCallableContext Callables { get; }
+    public IROCallableCollection Callables { get; }
     
     /// <summary>Input</summary>
     public IReadOnlyList<Value> Input { get; }
