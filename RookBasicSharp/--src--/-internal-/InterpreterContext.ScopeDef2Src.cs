@@ -32,15 +32,15 @@ internal partial class InterpreterContext
                 // Def1
                 Def1 = new(src);
                 // Stack
-                StackVariables = [..outerVariables, ..Def1.LocalVars];
-                StackCallables = [..outerCallables, .. 
+                VisibleVariables = [..outerVariables, ..Def1.LocalVars];
+                VisibleCallables = [..outerCallables, .. 
                     from kvp in src.Nested
                     select kvp.Key];
                 // Nested
                 Nested = new Dictionary<CallableHeader, ScopeDef2Src>(
                     from kvp in src.Nested
                     select new KeyValuePair<CallableHeader, ScopeDef2Src>(
-                        kvp.Key, new(kvp.Value, StackVariables, StackCallables)
+                        kvp.Key, new(kvp.Value, VisibleVariables, VisibleCallables)
                     )).AsReadOnly();
                 // Labels
                 Labels = [];
@@ -62,8 +62,8 @@ internal partial class InterpreterContext
         #region properties
 
         public ScopeDef1 Def1 { get; }
-        public ImmutableHashSet<string> StackVariables { get; }
-        public ImmutableHashSet<CallableHeader> StackCallables { get; }
+        public ImmutableHashSet<string> VisibleVariables { get; }
+        public ImmutableHashSet<CallableHeader> VisibleCallables { get; }
         public IReadOnlyDictionary<CallableHeader, ScopeDef2Src> Nested { get; }
         public Dictionary<string, LineColumnCoord> Labels { get; }
         public Dictionary<LineColumnCoord, CallableHeader> Calls { get; }

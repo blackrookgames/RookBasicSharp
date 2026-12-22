@@ -13,6 +13,15 @@ testcmd str0
 testcmd str1
 testcmd str2
 
+def test1()
+    def test2()
+        def test3a()
+        enddef
+        def test3b()
+        enddef
+    enddef
+enddef
+
 def concat(s0,s1)
     if 1 then
     endif

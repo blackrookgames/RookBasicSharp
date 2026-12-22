@@ -229,6 +229,23 @@ public class Interpreter
 
     #region methods
 
+    /// <summary>Dumps information about the specified BASIC code</summary>
+    /// <param name="code">Code to execute</param>
+    /// <param name="output">Output stream</param>
+    /// <exception cref="ArgumentNullException">
+    ///     <paramref name="code"/> is null
+    /// </exception>
+    /// <exception cref="BasicException">
+    ///     BASIC code is invalid
+    /// </exception>
+    public void Dump(string code, TextWriter? output = null)
+    {
+        try
+        { InterpreterContext.Dump(this, code, output); }
+        catch when (code is null)
+        { throw new ArgumentNullException(nameof(code)); }
+    }
+
     /// <summary>Executes the specified BASIC code</summary>
     /// <param name="code">Code to execute</param>
     /// <param name="stackSize">Stack size</param>

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
 
@@ -20,7 +21,9 @@ internal partial class InterpreterContext
     {
         f_Interpreter = interpreter;
         f_Lexer = new(code);
-        f_Global = new(this, MM_Parse(f_Lexer, f_Interpreter));
+        f_Global = ScopeDef.Create(this, 
+            MM_Parse(f_Lexer, f_Interpreter), 
+            f_Interpreter.Callables);
         f_Variables = [..interpreter.Variables];
         f_Callables = [..interpreter.Callables];
         f_Stack = new();
@@ -703,7 +706,7 @@ internal partial class InterpreterContext
 
 
                 if (CallableUtil.TryFind(
-                    context.Stack.Current!.StackCallables, header, out var compatible
+                    context.Stack.Current!.VisibleCallables, header, out var compatible
                     ) && (!compatible.Special))
                 {
                     // Overwrite whatevers currently there (for example, call added when determining 
@@ -766,15 +769,9 @@ internal partial class InterpreterContext
         // Adjust commands/functions
         List<Callable> addedCallables = [];
         List<Callable> removedCallables = [];
-        foreach (var callable in def.Callables)
-        {
-            // Remove existing
-            if (f_Callables.Remove(callable.Header, out var removed))
-                removedCallables.Add(removed);
-            // Add new
-            addedCallables.Add(callable);
+        f_Callables.Clear();
+        foreach (var callable in def.VisibleCallables)
             f_Callables.Add(callable);
-        }
         // Create scope
         Scope scope = new(def, input, output, new(
             new(addedVariables, removedVariables),
@@ -1232,7 +1229,7 @@ internal partial class InterpreterContext
         if (inputCount < 0) goto special;
         header = CallableHeader.CreateRegular(id.Operand, inputCount, outputCount);
         if (CallableUtil.TryFind(
-            context.Stack.Current!.StackCallables, header, out var compatible))
+            context.Stack.Current!.VisibleCallables, header, out var compatible))
         {
             if (!compatible.Special)
             {
@@ -1258,7 +1255,7 @@ internal partial class InterpreterContext
         return;
         // This is invalid
     invalid:
-        foreach (var callable in context.Stack.Current!.StackCallables)
+        foreach (var callable in context.Stack.Current!.VisibleCallables)
         {
             if (callable.Name != id.Operand) continue;
             throw new BasicException($"Invalid syntax for {id.Operand.UpCase()}.", id.Location);
@@ -1292,7 +1289,7 @@ internal partial class InterpreterContext
         var id = context.Lexer.PeekPrev();
         // Is this a potential command call?
         var header = CallableHeader.CreateRegular(id.Operand, 0, 0);
-        if (CallableUtil.TryFind(context.Stack.Current!.StackCallables!, header, out _))
+        if (CallableUtil.TryFind(context.Stack.Current!.VisibleCallables!, header, out _))
         {
             MM_Parse_Command(context);
             return;
@@ -1773,6 +1770,28 @@ internal partial class InterpreterContext
     #endregion
 
     #region methods
+
+    /// <summary>Dumps information about the specified BASIC code</summary>
+    /// <param name="interpreter">BASIC interpreter</param>
+    /// <param name="code">Code to execute</param>
+    /// <param name="output">Output stream</param>
+    /// <exception cref="ArgumentNullException">
+    ///     <paramref name="interpreter"/> is null
+    ///     <br/>or<br/>
+    ///     <paramref name="code"/> is null
+    /// </exception>
+    /// <exception cref="BasicException">
+    ///     BASIC code is invalid
+    /// </exception>
+    public static void Dump(Interpreter interpreter, string code, TextWriter? output)
+    {
+        ArgumentNullException.ThrowIfNull(interpreter);
+        ArgumentNullException.ThrowIfNull(code);
+        // Create context
+        InterpreterContext context = new(interpreter, code, 1);
+        // Dump global
+        context.f_Global.Dump(output ?? interpreter.OutStream);
+    }
 
     /// <summary>Executes the specified BASIC code</summary>
     /// <param name="interpreter">BASIC interpreter</param>

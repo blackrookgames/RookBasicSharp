@@ -36,9 +36,10 @@ namespace test
             // Make sure there's arguments
             if (args is null || args.Length == 0)
             {
-                Console.WriteLine("BasicSharp.Test <path>");
+                Console.WriteLine("BasicSharp.Test [dump] <path>");
                 return 0;
             }
+            bool dump = args.Length > 1 && args[0] == "dump";
             // Initialize interpreter
             Interpreter basic = new();
             basic.Callables.Add(new(CallableHeader.CreateRegular(
@@ -48,7 +49,7 @@ namespace test
             // Open file
             string code;
             try
-            { code = File.ReadAllText(args[0]); }
+            { code = File.ReadAllText(args[dump ? 1 : 0]); }
             catch (Exception e)
             {
                 Console.Error.WriteLine(e.Message);
@@ -57,7 +58,8 @@ namespace test
             // Execute
             try
             {
-                basic.Execute(code);
+                if (dump) basic.Dump(code);
+                else basic.Execute(code);
             }
             catch (BasicException e)
             {
