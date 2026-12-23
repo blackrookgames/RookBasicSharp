@@ -3,7 +3,7 @@ using System;
 namespace RookBasicSharp;
 
 /// <summary>Indicates a built-in BASIC command or function</summary>
-[AttributeUsage(AttributeTargets.Method)]
+[AttributeUsage(AttributeTargets.Method | AttributeTargets.Property)]
 internal class BuiltInAttribute : Attribute
 {
     #region init

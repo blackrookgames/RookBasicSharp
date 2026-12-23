@@ -94,6 +94,12 @@ public readonly struct Value
     /// <summary>A value of one</summary>
     public static readonly Value One = new(1);
 
+    /// <summary>False</summary>
+    public static readonly Value False = new(0);
+
+    /// <summary>True</summary>
+    public static readonly Value True = new(1);
+
     /// <summary>Maximum number of dimensions for an array</summary>
     public const int MaxDims = 4;
 

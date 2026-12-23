@@ -17,7 +17,8 @@ public class Interpreter
     {
         #region fields
 
-        private static CallableCollection? f_BuiltIns = null;
+        private static CallableCollection? f_BICallables = null;
+        private static ConstantCollection? f_BIConstants = null;
 
         #endregion
 
@@ -47,6 +48,23 @@ public class Interpreter
                 @delegate = default;
                 return false;
             }
+        }
+
+        private static Exception MM_BadProperty(PropertyInfo? property, string? message)
+        {
+            StringBuilder sb = new();
+            // Message
+            if (message is not null)
+            {
+                sb.Append(message);
+                if (property is not null)
+                    sb.Append(' ');
+            }
+            // Property
+            if (property is not null)
+                sb.Append($"{property.DeclaringType?.Name}.{property.Name}");
+            // Create exception
+            return new(sb.ToString());
         }
 
         private static Exception MM_BadMethod(MethodInfo? method, string? message)
@@ -89,7 +107,7 @@ public class Interpreter
                 BindingFlags.Instance | 
                 BindingFlags.Public | 
                 BindingFlags.NonPublic;
-            if (f_BuiltIns is null)
+            if (f_BICallables is null || f_BIConstants is null)
             {
                 // Get types
                 Type[] types;
@@ -101,6 +119,7 @@ public class Interpreter
                 CallableCollection callables = [];
                 Dictionary<CallableHeader, CallableSpecial> specialActions = [];
                 Dictionary<CallableHeader, CallableSkip> specialSkips = [];
+                ConstantCollection constants = [];
                 foreach (var type in types)
                 {
                     // Loop thru methods
@@ -109,6 +128,9 @@ public class Interpreter
                         var attr = method.GetCustomAttribute<BuiltInAttribute>();
                         if (attr is not null)
                         {
+                            // Make sure method is static
+                            if (!method.IsStatic)
+                                throw MM_BadMethod(method, "Method must be static.");
                             // Is this a regular command/function?
                             if (MM_TryDelegate<CallableAction>(method, out var cmdAction))
                             {
@@ -146,20 +168,47 @@ public class Interpreter
                             }
                         }
                     }
+                    // Loop thru properties
+                    foreach (var property in type.GetProperties(BINDS | BindingFlags.Static))
+                    {
+                        var attr = property.GetCustomAttribute<BuiltInAttribute>();
+                        if (attr is not null)
+                        {
+                            // Make sure there's a get accessor
+                            if (property.GetMethod is null) throw MM_BadProperty(
+                                property, "Property must contain a get accessor.");
+                            // Make sure there's no set accessor
+                            if (property.SetMethod is not null) throw MM_BadProperty(
+                                property, "Property cannot contain a set accessor.");
+                            // Make sure property is static
+                            if (!property.GetMethod.IsStatic) throw MM_BadProperty(
+                                property, "Property must be static.");
+                            // Make sure property returns Value
+                            if (property.PropertyType != typeof(Value)) throw MM_BadProperty(
+                                property, $"Property type must be {typeof(Value)}.");
+                            // Add property
+                            var value = (Value)property.GetValue(null)!;
+                            if (!constants.TryAdd(new(attr.Name, value))) throw MM_BadProperty(
+                                property, $"{attr.Name.UpCase()} constant already exists.");
+
+                        }
+                    }
                 }
-                // Add build-in commands/functions
-                f_BuiltIns = [];
-                f_BuiltIns.EnsureCapacity(callables.Count + specialActions.Count);
+                // Add built-in commands/functions
+                f_BICallables = [];
+                f_BICallables.EnsureCapacity(callables.Count + specialActions.Count);
                 foreach (var callable in callables)
                 {
-                    f_BuiltIns.Add(callable);
+                    f_BICallables.Add(callable);
                 }
                 foreach ((var header, var action) in specialActions)
                 {
                     if (!specialSkips.TryGetValue(header, out var skip))
                         throw new Exception($"Missing special-skip action for {header.Name}.");
-                    f_BuiltIns.Add(new(header, action, skip));
+                    f_BICallables.Add(new(header, action, skip));
                 }
+                // Add built-in constants
+                f_BIConstants = constants;
             }
         }
 
@@ -167,17 +216,30 @@ public class Interpreter
 
         #region methods
 
-        /// <summary>Adds the built-in commands/functions to the specified context</summary>
-        /// <param name="context">Context</param>
+        /// <summary>Adds the built-in commands/functions to the specified collection</summary>
+        /// <param name="collection">Collection</param>
         /// <exception cref="ArgumentNullException">
-        ///     <paramref name="context"/> is null
+        ///     <paramref name="collection"/> is null
         /// </exception>
-        public static void AddBuiltIns(CallableCollection context)
+        public static void AddBuiltIns(CallableCollection collection)
         {
-            ArgumentNullException.ThrowIfNull(context);
+            ArgumentNullException.ThrowIfNull(collection);
             MM_EnsureBuiltInsExist();
-            foreach (var callable in f_BuiltIns!)
-                context.TryAdd(callable);
+            foreach (var callable in f_BICallables!)
+                collection.TryAdd(callable);
+        }
+
+        /// <summary>Adds the built-in constants to the specified collection</summary>
+        /// <param name="collection">Collection</param>
+        /// <exception cref="ArgumentNullException">
+        ///     <paramref name="collection"/> is null
+        /// </exception>
+        public static void AddBuiltIns(ConstantCollection collection)
+        {
+            ArgumentNullException.ThrowIfNull(collection);
+            MM_EnsureBuiltInsExist();
+            foreach (var constant in f_BIConstants!)
+                collection.TryAdd(constant);
         }
 
         #endregion
@@ -196,7 +258,9 @@ public class Interpreter
         f_OutStream = (outStream is null) ? Console.Out : outStream;
         f_Variables = [];
         f_Callables = [];
+        f_Constants = [];
         BICmdFuncs.AddBuiltIns(f_Callables);
+        BICmdFuncs.AddBuiltIns(f_Constants);
     }
 
     #endregion
@@ -208,6 +272,7 @@ public class Interpreter
 
     private readonly VariableCollection f_Variables;
     private readonly CallableCollection f_Callables;
+    private readonly ConstantCollection f_Constants;
 
     #endregion
 
@@ -224,6 +289,9 @@ public class Interpreter
 
     /// <summary>Global commands/functions</summary>
     public CallableCollection Callables => f_Callables;
+
+    /// <summary>Global constants</summary>
+    public ConstantCollection Constants => f_Constants;
 
     #endregion
 

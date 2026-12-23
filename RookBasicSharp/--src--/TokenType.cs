@@ -6,10 +6,12 @@ public enum TokenType
     Unknown,
 
     Identifier,
+    Constant,
     Value,
 
     Let,
     Dim,
+    Const,
 
     Rem,
     End,
@@ -33,8 +35,15 @@ public enum TokenType
     Step,
     Next,
 
+    While,
+    WEnd,
+
     Continue,
     Break,
+
+    Data,
+    Read,
+    Restore,
 
     NewLine,
     Colon,

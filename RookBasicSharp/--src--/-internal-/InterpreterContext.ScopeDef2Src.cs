@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
+using System.Runtime.CompilerServices;
 
 namespace RookBasicSharp;
 
@@ -16,36 +17,59 @@ internal partial class InterpreterContext
         /// <param name="src">Source</param>
         /// <param name="outerVariables">Variables in outer scope</param>
         /// <param name="outerCallables">Callables in outer scope</param>
+        /// <param name="outerConstants">Constants in outer scope</param>
         /// <exception cref="ArgumentNullException">
         ///     <paramref name="src"/> is null
         ///     <br/>or<br/>
         ///     <paramref name="outerVariables"/> is null
         ///     <br/>or<br/>
         ///     <paramref name="outerCallables"/> is null
+        ///     <br/>or<br/>
+        ///     <paramref name="outerConstants"/> is null
         /// </exception>
         public ScopeDef2Src(ScopeDef1Src src, 
             IEnumerable<string> outerVariables,
-            IEnumerable<CallableHeader> outerCallables)
+            IEnumerable<CallableHeader> outerCallables,
+            IEnumerable<Constant> outerConstants) :
+            this(src, outerVariables, outerCallables, MM_ExtractConstants(outerConstants))
+        { }
+
+        private ScopeDef2Src(ScopeDef1Src src, 
+            IEnumerable<string> outerVariables,
+            IEnumerable<CallableHeader> outerCallables,
+            IReadOnlyDictionary<CaselessString, ValueRef> outerConstants)
         {
             try
             {
                 // Def1
                 Def1 = new(src);
-                // Stack
+                // VisibleVariables
                 VisibleVariables = [..outerVariables, ..Def1.LocalVars];
+                // VisibleCallables
                 VisibleCallables = [..outerCallables, .. 
                     from kvp in src.Nested
                     select kvp.Key];
-                // Nested
-                Nested = new Dictionary<CallableHeader, ScopeDef2Src>(
-                    from kvp in src.Nested
-                    select new KeyValuePair<CallableHeader, ScopeDef2Src>(
-                        kvp.Key, new(kvp.Value, VisibleVariables, VisibleCallables)
-                    )).AsReadOnly();
+                // VisibleConstants
+                Dictionary<CaselessString, ValueRef> constants = [];
+                foreach (var constant in src.LocalConsts.Keys)
+                    constants.Add(constant, new());
+                foreach ((var name, var value) in outerConstants)
+                    constants.TryAdd(name, value);
+                VisibleConstants = constants.AsReadOnly();
                 // Labels
                 Labels = [];
                 // Calls
                 Calls = [];
+                // ConstantRedirects
+                ConstantRedirects = [];
+                // Nested
+                Nested = new Dictionary<CallableHeader, ScopeDef2Src>(
+                    from kvp in src.Nested
+                    let newScope = new ScopeDef2Src(
+                        kvp.Value, VisibleVariables, VisibleCallables, VisibleConstants)
+                    select new KeyValuePair<CallableHeader, ScopeDef2Src>(
+                        kvp.Key, newScope)
+                    ).AsReadOnly();
                 // BlockStack
                 BlockStack = new();
             }
@@ -55,6 +79,8 @@ internal partial class InterpreterContext
             { throw new ArgumentNullException(nameof(outerVariables)); }
             catch when (outerCallables is null)
             { throw new ArgumentNullException(nameof(outerCallables)); }
+            catch when (outerConstants is null)
+            { throw new ArgumentNullException(nameof(outerConstants)); }
         }
 
         #endregion
@@ -64,10 +90,31 @@ internal partial class InterpreterContext
         public ScopeDef1 Def1 { get; }
         public ImmutableHashSet<string> VisibleVariables { get; }
         public ImmutableHashSet<CallableHeader> VisibleCallables { get; }
-        public IReadOnlyDictionary<CallableHeader, ScopeDef2Src> Nested { get; }
+        public IReadOnlyDictionary<CaselessString, ValueRef> VisibleConstants { get; }
         public Dictionary<string, LineColumnCoord> Labels { get; }
         public Dictionary<LineColumnCoord, CallableHeader> Calls { get; }
+        public Dictionary<LineColumnCoord, LineColumnCoord> ConstantRedirects { get; }
+        public IReadOnlyDictionary<CallableHeader, ScopeDef2Src> Nested { get; }
         public QuickStack<TokenType> BlockStack { get; set; }
+        
+        #endregion
+
+        #region private methods
+
+        private static Dictionary<CaselessString, ValueRef> MM_ExtractConstants(
+            IEnumerable<Constant> constants,
+            [CallerArgumentExpression(nameof(constants))] string? constantsParam = null)
+        {
+            try
+            {
+                Dictionary<CaselessString, ValueRef> dict = [];
+                foreach (var constant in constants)
+                    dict.TryAdd(constant.Name, new() { Value = constant.Value, });
+                return dict;
+            }
+            catch when (constants is null)
+            { throw new ArgumentNullException(constantsParam); }
+        }
 
         #endregion
     }

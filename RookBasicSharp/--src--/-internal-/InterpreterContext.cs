@@ -36,22 +36,13 @@ internal partial class InterpreterContext
         f_Callables = new(MM_GetCallables(f_Global), stackSize);
         // Stack
         f_Stack = new(stackSize);
+        // ExprEvaluator
+        f_ExprEvaluator = new(this);
     }
 
     #endregion
 
     #region const
-
-    private static readonly ImmutableDictionary<TokenType, int> PRECEDENS = 
-        new Dictionary<TokenType, int>() {
-            { TokenType.Or, 0 }, { TokenType.And, 0 },
-            { TokenType.Equal, 1 }, { TokenType.NotEqual, 1 },
-            { TokenType.Less, 1 }, { TokenType.More, 1 },
-            { TokenType.LessEqual, 1 },  { TokenType.MoreEqual, 1 },
-            { TokenType.Plus, 2 }, { TokenType.Minus, 2 },
-            { TokenType.Asterisk, 3 }, {TokenType.Slash, 3 },
-            { TokenType.Caret, 4 }, 
-        }.ToImmutableDictionary();
 
     private static readonly Value[] NO_INPUT = [];
 
@@ -70,52 +61,11 @@ internal partial class InterpreterContext
     private readonly CallableStack f_Callables;
     private readonly FixedStack<Scope> f_Stack;
 
+    private readonly ExprEvaluator f_ExprEvaluator;
+
     #endregion
 
     #region private methods
-
-    /// <remarks>
-    ///     Assume
-    ///     <br/>- <paramref name="lexer"/> is not null
-    /// </remarks>
-    private static void MM_Match(Lexer lexer, TokenType type)
-    {
-        if (lexer.Current.Type == type) return;
-        throw MM_Err_BadMatch(lexer.Current, [type]);
-    }
-
-    /// <remarks>
-    ///     Assume
-    ///     <br/>- <paramref name="lexer"/> is not null
-    /// </remarks>
-    private static void MM_Match(Lexer lexer, TokenType type0, TokenType type1)
-    {
-        if (lexer.Current.Type == type0) return;
-        if (lexer.Current.Type == type1) return;
-        throw MM_Err_BadMatch(lexer.Current, [type0, type1]);
-    }
-
-    /// <remarks>
-    ///     Assume
-    ///     <br/>- <paramref name="lexer"/> is not null
-    /// </remarks>
-    private static void MM_Match(Lexer lexer, TokenType type0, TokenType type1, TokenType type2)
-    {
-        if (lexer.Current.Type == type0) return;
-        if (lexer.Current.Type == type1) return;
-        if (lexer.Current.Type == type2) return;
-        throw MM_Err_BadMatch(lexer.Current, [type0, type1, type2]);
-    }
-
-    /// <remarks>
-    ///     Assume
-    ///     <br/>- <paramref name="lexer"/> is not null
-    /// </remarks>
-    private static void MM_MatchEOLOrColon(Lexer lexer)
-    {
-        if (lexer.Current.IsEOLOrColon()) return;
-        throw MM_Err_BadMatch(lexer.Current, [TokenType.NewLine, TokenType.Colon]);
-    }
 
     private static List<Token> MM_CoSeIdentifiers(Lexer lexer)
     {
@@ -125,7 +75,7 @@ internal partial class InterpreterContext
             while (true)
             {
                 // Get ID
-                MM_Match(lexer, TokenType.Identifier);
+                ErrUtil.Match(lexer, TokenType.Identifier);
                 identifiers.Add(lexer.Current);
                 lexer.Next();
                 // Next
@@ -188,75 +138,6 @@ internal partial class InterpreterContext
 
     #endregion
 
-    #region error
-    
-    /// <remarks>
-    ///     Assume
-    ///     <br/>- <paramref name="action"/> is not null
-    /// </remarks>
-    private static void MM_Run(Token token, Action action)
-    {
-        try
-        { action(); }
-        catch (BasicException e) when (e.Line <= 0)
-        { throw;throw new BasicException(e.BaseMessage, token.Location); }
-    }
-
-    /// <remarks>
-    ///     Assume
-    ///     <br/>- <paramref name="func"/> is not null
-    /// </remarks>
-    private static T MM_Call<T>(Token token, Func<T> func)
-    {
-        try
-        { return func(); }
-        catch (BasicException e) when (e.Line <= 0)
-        { throw new BasicException(e.BaseMessage, token.Location); }
-    }
-
-    private static BasicException MM_Err_Unexpected(Token token)
-    {
-        return new BasicException($"Unexpected {token.Type.UpCase()}.", token.Location);
-    }
-
-    /// <remarks>
-    ///     Assume
-    ///     <br/>- <paramref name="types"/> is not null
-    /// </remarks>
-    private static BasicException MM_Err_BadMatch(Token token, IReadOnlyCollection<TokenType> types)
-    {
-        if (types is null)
-            return MM_Err_Unexpected(token);
-        if (types.Count == 0)
-            return MM_Err_Unexpected(token);
-        return new(string.Format("Expected {0}; got {1}.",
-            LingUtil.Connect([..types.Select(t => t.UpCase())], "or"),
-            token.Type.UpCase()
-            ), token.Location);
-    }
-
-    private static BasicException MM_Err_NumOverflow(Token token)
-    {
-        return new BasicException("Numeric overflow.", token.Location);
-    }
-
-    private static BasicException MM_Err_ExpectedNumber(Token token)
-    {
-        return new BasicException("Expected a number.", token.Location);
-    }
-
-    private static BasicException MM_Err_UndeclaredVar(Token token)
-    {
-        return new($"Undeclared variable: {token.Operand}", token.Location);
-    }
-
-    private static BasicException MM_Err_WrongValueType(Token token, ValueType expected, ValueType got)
-    {
-        return new($"Expected a {expected} type; got {got}.", token.Location);
-    }
-
-    #endregion
-
     #region extraction
 
     /// <remarks>
@@ -273,6 +154,9 @@ internal partial class InterpreterContext
         {
             switch (lexer.Current.Type)
             {
+                case TokenType.Const:
+                    MM_Extract_Const(context);
+                    break;
                 case TokenType.Def:
                     MM_Extract_Def(context);
                     break;
@@ -321,12 +205,26 @@ internal partial class InterpreterContext
     }
 
     /// <remarks>Assume<br/>- <paramref name="context"/> is not null</remarks>
+    private static void MM_Extract_Const(ExtractionContext context)
+    {
+        var defTok = context.Lexer.Current;
+        context.Lexer.Next();
+        // Constant name
+        ErrUtil.Match(context.Lexer, TokenType.Constant);
+        var name = context.Lexer.Current.Operand[1..];
+        context.Lexer.Next();
+        // Add constant
+        if (!context.Stack.Current!.LocalConsts.TryAdd(name, defTok.Location))
+            throw new BasicException($"Constant {name} already declared.", defTok.Location);
+    }
+
+    /// <remarks>Assume<br/>- <paramref name="context"/> is not null</remarks>
     private static void MM_Extract_Def(ExtractionContext context)
     {
         var defTok = context.Lexer.Current;
         context.Lexer.Next();
         // Callable name
-        MM_Match(context.Lexer, TokenType.Identifier);
+        ErrUtil.Match(context.Lexer, TokenType.Identifier);
         var name = context.Lexer.Current;
         context.Lexer.Next();
         // Get header
@@ -339,7 +237,7 @@ internal partial class InterpreterContext
             {
                 header = CallableHeader.CreateRegular(name.Operand, -1, 1);
                 context.Lexer.Next();
-                MM_Match(context.Lexer, TokenType.RParen);
+                ErrUtil.Match(context.Lexer, TokenType.RParen);
                 context.Lexer.Next();
             }
             else
@@ -353,7 +251,7 @@ internal partial class InterpreterContext
                         "Duplicate parameter names.", 
                         inputVar.Location);
                 }
-                MM_Match(context.Lexer, TokenType.RParen);
+                ErrUtil.Match(context.Lexer, TokenType.RParen);
                 context.Lexer.Next();
                 header = CallableHeader.CreateRegular(name.Operand, inputVars.Count, 1);
             }
@@ -521,7 +419,8 @@ internal partial class InterpreterContext
     private static ScopeDef2Src MM_Parse(Lexer lexer, Interpreter interpreter)
     {
         var global = MM_Extract(lexer);
-        ParseContext context = new(lexer, global, interpreter.Callables);
+        ParseContext context = new(lexer, global, 
+            interpreter.Callables, interpreter.Constants);
         // Go thru code
         void parseThru()
         {
@@ -538,66 +437,9 @@ internal partial class InterpreterContext
                 }
                 // No! Evaluate current statement.
                 context.Lexer.Next();
-                switch (keyword.Type)
-                {
-                    case TokenType.Identifier:
-                        if (context.Lexer.Current.Type == TokenType.Colon)
-                            MM_Parse_Label(context);
-                        else
-                            MM_Parse_Command(context);
-                        break;
-                    case TokenType.Let:
-                        MM_Parse_Let(context);
-                        break;
-                    case TokenType.Dim:
-                        MM_Parse_Dim(context);
-                        break;
-                    case TokenType.End:
-                        break;
-                    case TokenType.Goto:
-                        MM_Parse_Goto(context);
-                        break;
-                    case TokenType.Gosub:
-                        MM_Parse_Gosub(context);
-                        break;
-                    case TokenType.Return:
-                        MM_Parse_Return(context);
-                        break;
-                    case TokenType.Def:
-                        MM_Parse_Def(context);
-                        break;
-                    case TokenType.EndDef:
-                        break;
-                    case TokenType.Local:
-                        MM_Parse_Local(context);
-                        break;
-                    case TokenType.If:
-                        MM_Parse_If(context);
-                        break;
-                    case TokenType.Else:
-                        MM_Parse_Else(context);
-                        break;
-                    case TokenType.ElseIf:
-                        MM_Parse_ElseIf(context);
-                        break;
-                    case TokenType.EndIf:
-                        MM_Parse_EndIf(context);
-                        break;
-                    case TokenType.For:
-                        MM_Parse_For(context);
-                        break;
-                    case TokenType.Next:
-                        MM_Parse_Next(context);
-                        break;
-                    case TokenType.Continue:
-                        MM_Parse_Continue(context);
-                        break;
-                    case TokenType.Break:
-                        MM_Parse_Break(context);
-                        break;
-                    default:
-                        throw MM_Err_Unexpected(keyword);
-                }
+                if (!STATEMENTS.TryGetValue(keyword.Type, out var statementInfo))
+                    throw ErrUtil.Unexpected(keyword);
+                statementInfo.Parse(context);
             }
             // Go thru nested scopes
             foreach (var scope in context.Stack.Current!.Nested.Values)
@@ -632,7 +474,7 @@ internal partial class InterpreterContext
                 ++inputCount;
                 // Parse expression
                 try
-                { MM_ParseExpression(context); }
+                { context.ExprEval.ParseExpression(); }
                 catch when (!throwIfSpecial)
                 { return special(); }
                 // EOL or Out?
@@ -642,7 +484,7 @@ internal partial class InterpreterContext
                     break;
                 // Comma
                 if (throwIfSpecial)
-                    MM_Match(context.Lexer, TokenType.Comma);
+                    ErrUtil.Match(context.Lexer, TokenType.Comma);
                 else if (context.Lexer.Current.Type != TokenType.Comma)
                     return special();
                 context.Lexer.Next();
@@ -654,7 +496,7 @@ internal partial class InterpreterContext
         {
             // Out keyword
             if (throwIfSpecial)
-                MM_Match(context.Lexer, TokenType.Out);
+                ErrUtil.Match(context.Lexer, TokenType.Out);
             else if (context.Lexer.Current.Type != TokenType.Out)
                 return special();
             context.Lexer.Next();
@@ -662,7 +504,7 @@ internal partial class InterpreterContext
             outputCount = MM_CoSeIdentifiers(context.Lexer).Count;
             // EOL
             if (throwIfSpecial)
-                MM_MatchEOLOrColon(context.Lexer);
+                ErrUtil.MatchEOLOrColon(context.Lexer);
             else if (!context.Lexer.Current.IsEOLOrColon())
                 return special();
         }
@@ -672,116 +514,6 @@ internal partial class InterpreterContext
         }
         // Return
         return (inputCount, outputCount);
-    }
-
-    /// <remarks>Assume<br/>- <paramref name="context"/> is not null</remarks>
-    private static int MM_ParseArguments(ParseContext context, TokenType close)
-    {
-        int argc = 0;
-        if (context.Lexer.Current.Type != close)
-        {
-            while (true)
-            {
-                MM_ParseExpression(context);
-                ++argc;
-                if (context.Lexer.Current.Type == TokenType.Comma)
-                {
-                    context.Lexer.Next();
-                    continue;
-                }
-                if (context.Lexer.Current.Type == close)
-                    break;
-            }
-        }
-        context.Lexer.Next();
-        return argc;
-    }
-
-    /// <remarks>Assume<br/>- <paramref name="context"/> is not null</remarks>
-    private static void MM_ParseExpression(ParseContext context)
-    {
-        MM_ParsePrimary(context);
-        while (true)
-        {
-            Token op = context.Lexer.Current;
-            // Is operator an opening bracket?
-            var close = op.Type switch
-            {
-                TokenType.LParen => TokenType.RParen,
-                TokenType.LSqu => TokenType.RSqu,
-                _ => TokenType.Unknown,
-            };
-            if (close != TokenType.Unknown)
-            {
-                context.Lexer.Next();
-                MM_ParseArguments(context, close);
-            }
-            // No!
-            else
-            {
-                // Is operator an actual operator?
-                if (!PRECEDENS.TryGetValue(op.Type, out _)) break;
-                // Yes! Get right-hand side
-                context.Lexer.Next();
-                MM_ParsePrimary(context);
-            }
-        }
-    }
-
-    /// <remarks>Assume<br/>- <paramref name="context"/> is not null</remarks>
-    private static void MM_ParsePrimary(ParseContext context)
-    {
-        // Is this a literal?
-        if (context.Lexer.Current.Type == TokenType.Value)
-        {
-            // number | string
-            context.Lexer.Next();
-        }
-        // No! Is this a variable or function call?
-        else if (context.Lexer.Current.Type == TokenType.Identifier)
-        {
-            var id = context.Lexer.Current;
-            context.Lexer.Next();
-            // Is this a possible function call?
-            if (context.Lexer.Current.Type == TokenType.LParen)
-            {
-                context.Lexer.Next();
-                var argc = MM_ParseArguments(context, TokenType.RParen);
-                var header = CallableHeader.CreateRegular(id.Operand, argc, 1);
-
-
-                if (CallableUtil.TryFind(
-                    context.Stack.Current!.VisibleCallables, header, out var compatible
-                    ) && (!compatible.Special))
-                {
-                    // Overwrite whatevers currently there (for example, call added when determining 
-                    // whether or not a statement was a command or an implicit LET statement)
-                    context.Stack.Current!.Calls.Remove(id.Location);
-                    context.Stack.Current!.Calls.Add(id.Location, compatible);
-                }
-            }
-        }
-        // No! Is this a parenthesis block?
-        else if (context.Lexer.Current.Type == TokenType.LParen)
-        {
-            context.Lexer.Next();
-            MM_ParseExpression(context);
-            MM_Match(context.Lexer, TokenType.RParen);
-            context.Lexer.Next();
-        }
-        // No! Is this a unary operator?
-        else if (context.Lexer.Current.Type == TokenType.Plus || 
-            context.Lexer.Current.Type == TokenType.Minus || 
-            context.Lexer.Current.Type == TokenType.Not)
-        {
-            context.Lexer.Next();
-            MM_ParsePrimary(context);
-        }
-        // No!
-        else
-        {
-            throw MM_Err_Unexpected(context.Lexer.Current);
-        }
     }
 
     #endregion
@@ -844,67 +576,9 @@ internal partial class InterpreterContext
             }
             // No! Evaluate current statement.
             f_Lexer.Next();
-            switch (keyword.Type)
-            {
-                case TokenType.Identifier:
-                    if (f_Lexer.Current.Type == TokenType.Colon)
-                        MM_Exec_Label();
-                    else
-                        MM_Exec_Command();
-                    break;
-                case TokenType.Let:
-                    MM_Exec_Let();
-                    break;
-                case TokenType.Dim:
-                    MM_Exec_Dim();
-                    break;
-                case TokenType.End:
-                    f_Lexer.Goto(f_Stack.Current!.Def.Exit);
-                    break;
-                case TokenType.Goto:
-                    MM_Exec_Goto();
-                    break;
-                case TokenType.Gosub:
-                    MM_Exec_Gosub();
-                    break;
-                case TokenType.Return:
-                    MM_Exec_Return();
-                    break;
-                case TokenType.Def:
-                    MM_Exec_Def();
-                    break;
-                case TokenType.EndDef:
-                    break;
-                case TokenType.Local:
-                    MM_Exec_Local();
-                    break;
-                case TokenType.If:
-                    MM_Exec_If();
-                    break;
-                case TokenType.Else:
-                    MM_Exec_Else();
-                    break;
-                case TokenType.ElseIf:
-                    MM_Exec_ElseIf();
-                    break;
-                case TokenType.EndIf:
-                    MM_Exec_EndIf();
-                    break;
-                case TokenType.For:
-                    MM_Exec_For();
-                    break;
-                case TokenType.Next:
-                    MM_Exec_Next();
-                    break;
-                case TokenType.Continue:
-                    MM_Exec_Continue();
-                    break;
-                case TokenType.Break:
-                    MM_Exec_Break();
-                    break;
-                default:
-                    throw MM_Err_Unexpected(keyword);
-            }
+            if (!STATEMENTS.TryGetValue(keyword.Type, out var statementInfo))
+                throw ErrUtil.Unexpected(keyword);
+            statementInfo.Exec(this);
         }
         // Goto return point
         f_Lexer.Goto(@return);
@@ -919,14 +593,14 @@ internal partial class InterpreterContext
             while (true)
             {
                 // Parse expression
-                input.Add(MM_ExecExpression());
+                input.Add(f_ExprEvaluator.Expression());
                 // EOL or Out?
                 if (f_Lexer.Current.IsEOLOrColon())
                     break;
                 if (f_Lexer.Current.Type == TokenType.Out)
                     break;
                 // Comma
-                MM_Match(f_Lexer, TokenType.Comma);
+                ErrUtil.Match(f_Lexer, TokenType.Comma);
                 f_Lexer.Next();
             }
         }
@@ -935,37 +609,17 @@ internal partial class InterpreterContext
         if (!f_Lexer.Current.IsEOLOrColon())
         {
             // Out keyword
-            MM_Match(f_Lexer, TokenType.Out);
+            ErrUtil.Match(f_Lexer, TokenType.Out);
             f_Lexer.Next();
             // Output variables
             output.AddRange(
                 from outputName in MM_CoSeIdentifiers(f_Lexer)
-                select MM_Call(outputName, () => MM_GetOrCreateVar(outputName.Operand).ValueRef));
+                select ErrUtil.Call(outputName, () => MM_GetOrCreateVar(outputName.Operand).ValueRef));
             // EOL
-            MM_MatchEOLOrColon(f_Lexer);
+            ErrUtil.MatchEOLOrColon(f_Lexer);
         }
         // Return
         return (input, output);
-    }
-
-    private List<Value> MM_ExecArguments(TokenType close)
-    {
-        if (f_Lexer.Current.Type != close)
-        {
-            List<Value> args = [];
-            while (true)
-            {
-                args.Add(MM_ExecExpression());
-                if (f_Lexer.Current.Type == close)
-                    break;
-                if (f_Lexer.Current.Type == TokenType.Comma)
-                    f_Lexer.Next();
-            }
-            f_Lexer.Next();
-            return args;
-        }
-        f_Lexer.Next();
-        return [];
     }
 
     private ValueRef MM_ExecRefExpression()
@@ -981,10 +635,10 @@ internal partial class InterpreterContext
                 // Skip left parenthesis
                 f_Lexer.Next();
                 // Gather arguments
-                var args = MM_ExecArguments(TokenType.RParen);
+                var args = f_ExprEvaluator.Arguments(TokenType.RParen);
                 // Call function
                 CallableActionContext context = new(f_Stack.Current!, args, [new ValueRef()]);
-                MM_Run(id, () => f_Callables[call].Run(context));
+                ErrUtil.Run(id, () => f_Callables[call].Run(context));
                 array = context.Output[0].Value;
             }
             // No!
@@ -995,20 +649,20 @@ internal partial class InterpreterContext
                 if (f_Lexer.Current.Type == TokenType.Equal)
                     return MM_GetOrCreateVar(id.Operand).ValueRef;
                 // No! This better be an array.
-                MM_Match(f_Lexer, TokenType.LParen, TokenType.LSqu);
-                array = MM_Call(id, () => f_Variables[id.Operand].ValueRef.Value);
+                ErrUtil.Match(f_Lexer, TokenType.LParen, TokenType.LSqu);
+                array = ErrUtil.Call(id, () => f_Variables[id.Operand].ValueRef.Value);
             }
         }
         // No! Is this parentheses?
         else if (f_Lexer.Current.Type == TokenType.LParen)
         {
             f_Lexer.Next();
-            array = MM_ExecExpression();
-            MM_Match(f_Lexer, TokenType.RParen);
+            array = f_ExprEvaluator.Expression();
+            ErrUtil.Match(f_Lexer, TokenType.RParen);
             f_Lexer.Next();
         }
         // No!
-        else throw MM_Err_Unexpected(f_Lexer.Current);
+        else throw ErrUtil.Unexpected(f_Lexer.Current);
         // Compute array
         while (true)
         {
@@ -1017,139 +671,16 @@ internal partial class InterpreterContext
             {
                 TokenType.LParen => TokenType.RParen,
                 TokenType.LSqu => TokenType.RSqu,
-                _ => throw MM_Err_Unexpected(f_Lexer.Current),
+                _ => throw ErrUtil.Unexpected(f_Lexer.Current),
             };
             f_Lexer.Next();
-            var indexes = MM_ExecArguments(close);
+            var indexes = f_ExprEvaluator.Arguments(close);
             // Is this an equals sign?
             if (f_Lexer.Current.Type == TokenType.Equal)
                 return array.Index(indexes);
             // No!
             array = array.GetIndex(indexes);
         }
-    }
-
-    private Value MM_ExecExpression()
-    {
-        // Gather operations
-        Value value = MM_ExecPrimary();
-        List<(Value value, Token op)> oppairs = [];
-        int maxPrec = 0;
-        while (true)
-        {
-            Token op = f_Lexer.Current;
-            // Is this an indexer?
-            var close = op.Type switch
-            {
-                TokenType.LParen => TokenType.RParen,
-                TokenType.LSqu => TokenType.RSqu,
-                _ => TokenType.Unknown,
-            };
-            if (close != TokenType.Unknown)
-            {
-                f_Lexer.Next();
-                // Gather indexes
-                var args = MM_ExecArguments(close);
-                // Perform index operation
-                try
-                { value = value.GetIndex(args); }
-                catch (BasicException e) when (e.Line <= 0)
-                { throw new BasicException(e.BaseMessage, op.Location); }
-                // Next
-                continue;
-            }
-            // No!
-            oppairs.Add((value, op));
-            // Is operator an actual operator?
-            if (!PRECEDENS.TryGetValue(op.Type, out var prec)) break;
-            if (maxPrec < prec) maxPrec = prec;
-            // Yes! Get right-hand side
-            f_Lexer.Next();
-            value = MM_ExecPrimary();
-        }
-        // Solve
-        while (maxPrec >= 0)
-        {
-            int i = 1;
-            while (i < oppairs.Count)
-            {
-                var prev = oppairs[i - 1];
-                var curr = oppairs[i];
-                if (PRECEDENS[prev.op.Type] == maxPrec)
-                {
-                    value = MM_Call(prev.op, () => prev.value.BinOp(curr.value, prev.op.Type));
-                    oppairs[i] = (value, curr.op);
-                    oppairs.RemoveAt(i - 1);
-                }
-                else
-                {
-                    ++i;
-                }
-            }
-            --maxPrec;
-        }
-        // Success!!!
-        return oppairs[0].value;
-    }
-
-    private Value MM_ExecPrimary()
-    {
-        Value prim;
-        if (f_Lexer.Current.Type == TokenType.Value)
-        {
-            // number | string
-            prim = f_Lexer.Current.Value;
-            f_Lexer.Next();
-        }
-        else if (f_Lexer.Current.Type == TokenType.Identifier)
-        {
-            var id = f_Lexer.Current;
-            f_Lexer.Next();
-            // Is this a function call?
-            if (f_Stack.Current!.Def.Calls.TryGetValue(id.Location, out var call))
-            {
-                // Skip left parenthesis
-                f_Lexer.Next();
-                // Gather arguments
-                var args = MM_ExecArguments(TokenType.RParen);
-                // Call function
-                CallableActionContext context = new(f_Stack.Current!, args, [new ValueRef()]);
-                MM_Run(id, () => f_Callables[call].Run(context));
-                prim = context.Output[0].Value;
-            }
-            // No!
-            else if (f_Variables.TryGet(id.Operand, out var primVar))
-                prim = primVar.ValueRef.Value;
-            else throw MM_Err_UndeclaredVar(id);
-        }
-        else if (f_Lexer.Current.Type == TokenType.LParen)
-        {
-            // '(' expr ')'
-            f_Lexer.Next();
-            prim = MM_ExecExpression();
-            MM_Match(f_Lexer, TokenType.RParen);
-            f_Lexer.Next();
-        }
-        else if (f_Lexer.Current.Type == TokenType.Plus || 
-            f_Lexer.Current.Type == TokenType.Minus || 
-            f_Lexer.Current.Type == TokenType.Not)
-        {
-            // unary operator
-            // '-' | '+' primary
-            var op = f_Lexer.Current.Type;
-            var location = f_Lexer.Current.Location;
-            f_Lexer.Next();
-            // Perform operation
-            try
-            { prim = MM_ExecPrimary().UnaryOp(op); }
-            catch (BasicException e) when (e.Line <= 0)
-            { throw new BasicException(e.BaseMessage, location); }
-        }
-        else
-        {
-            throw MM_Err_Unexpected(f_Lexer.Current);
-        }
-        return prim;
     }
 
     private static bool MM_ExecEvaluateFor(Value value, Value to, Value step)
@@ -1180,6 +711,88 @@ internal partial class InterpreterContext
 
     #region statements
 
+    private static readonly ImmutableDictionary<TokenType, StatementInfo> STATEMENTS = 
+        new Dictionary<TokenType, StatementInfo>() {
+        { TokenType.Identifier, new(
+            MM_Parse_Identifier, 
+            ctx => ctx.MM_Exec_Identifier()) },
+        { TokenType.Let, new(
+            MM_Parse_Let, 
+            ctx => ctx.MM_Exec_Let()) },
+        { TokenType.Dim, new(
+            MM_Parse_Dim, 
+            ctx => ctx.MM_Exec_Dim()) },
+        { TokenType.Const, new(
+            MM_Parse_Const, 
+            ctx => ctx.MM_Exec_Const()) },
+        { TokenType.End, new(
+            MM_Parse_End, 
+            ctx => ctx.MM_Exec_End()) },
+        { TokenType.Goto, new(
+            MM_Parse_Goto, 
+            ctx => ctx.MM_Exec_Goto()) },
+        { TokenType.Gosub, new(
+            MM_Parse_Gosub, 
+            ctx => ctx.MM_Exec_Gosub()) },
+        { TokenType.Return, new(
+            MM_Parse_Return, 
+            ctx => ctx.MM_Exec_Return()) },
+        { TokenType.Def, new(
+            MM_Parse_Def, 
+            ctx => ctx.MM_Exec_Def()) },
+        { TokenType.EndDef, new(
+            MM_Parse_EndDef, 
+            ctx => ctx.MM_Exec_EndDef()) },
+        { TokenType.Local, new(
+            MM_Parse_Local, 
+            ctx => ctx.MM_Exec_Local()) },
+        { TokenType.If, new(
+            MM_Parse_If, 
+            ctx => ctx.MM_Exec_If()) },
+        { TokenType.Else, new(
+            MM_Parse_Else, 
+            ctx => ctx.MM_Exec_Else()) },
+        { TokenType.ElseIf, new(
+            MM_Parse_ElseIf, 
+            ctx => ctx.MM_Exec_ElseIf()) },
+        { TokenType.EndIf, new(
+            MM_Parse_EndIf, 
+            ctx => ctx.MM_Exec_EndIf()) },
+        { TokenType.For, new(
+            MM_Parse_For, 
+            ctx => ctx.MM_Exec_For()) },
+        { TokenType.Next, new(
+            MM_Parse_Next, 
+            ctx => ctx.MM_Exec_Next()) },
+        { TokenType.Continue, new(
+            MM_Parse_Continue, 
+            ctx => ctx.MM_Exec_Continue()) },
+        { TokenType.Break, new(
+            MM_Parse_Break, 
+            ctx => ctx.MM_Exec_Break()) },
+    }.ToImmutableDictionary();
+
+    #region Identifier
+
+    /// <remarks>Assume<br/>- <paramref name="context"/> is not null</remarks>
+    private static void MM_Parse_Identifier(ParseContext context)
+    {
+        if (context.Lexer.Current.Type == TokenType.Colon)
+            MM_Parse_Label(context);
+        else
+            MM_Parse_Command(context);
+    }
+
+    private void MM_Exec_Identifier()
+    {
+        if (f_Lexer.Current.Type == TokenType.Colon)
+            MM_Exec_Label();
+        else
+            MM_Exec_Command();
+    }
+
+    #endregion
+
     #region Let
 
     /// <remarks>Assume<br/>- <paramref name="context"/> is not null</remarks>
@@ -1194,14 +807,14 @@ internal partial class InterpreterContext
             {
                 TokenType.LParen => TokenType.RParen,
                 TokenType.LSqu => TokenType.RSqu,
-                _ => throw MM_Err_Unexpected(context.Lexer.Current),
+                _ => throw ErrUtil.Unexpected(context.Lexer.Current),
             };
             context.Lexer.Next();
-            MM_ParseArguments(context, close);
+            context.ExprEval.ParseArguments(close);
         }
         context.Lexer.Next();
         // Skip over right side
-        MM_ParseExpression(context);
+        context.ExprEval.ParseExpression();
     }
 
     private void MM_Exec_Let()
@@ -1209,10 +822,10 @@ internal partial class InterpreterContext
         // Look for variable name
         var valueRef = MM_ExecRefExpression();
         // Look for equals sign
-        MM_Match(f_Lexer, TokenType.Equal);
+        ErrUtil.Match(f_Lexer, TokenType.Equal);
         // Determine value
         f_Lexer.Next();
-        valueRef.Value = MM_ExecExpression();
+        valueRef.Value = f_ExprEvaluator.Expression();
     }
 
     #endregion
@@ -1237,7 +850,7 @@ internal partial class InterpreterContext
             if (context.Lexer.Current.Type == TokenType.LParen)
             {
                 context.Lexer.Next();
-                if (MM_ParseArguments(context, TokenType.RParen) != 1)
+                if (context.ExprEval.ParseArguments(TokenType.RParen) != 1)
                     goto let;
                 continue;
             }
@@ -1291,7 +904,7 @@ internal partial class InterpreterContext
         // Is this a command call?
         if (f_Stack.Current!.Def.Calls.TryGetValue(id.Location, out var call))
         {
-            MM_Run(id, () => MM_ExecCommand(call));
+            ErrUtil.Run(id, () => MM_ExecCommand(call));
         }
         // No! It's an implicit LET statement.
         else
@@ -1335,7 +948,7 @@ internal partial class InterpreterContext
         var id = f_Lexer.PeekPrev();
         // Is this a command call?
         if (f_Stack.Current!.Def.Calls.TryGetValue(id.Location, out var call))
-            MM_Run(id, () => MM_ExecCommand(call));
+            ErrUtil.Run(id, () => MM_ExecCommand(call));
     }
 
     #endregion
@@ -1346,24 +959,24 @@ internal partial class InterpreterContext
     private static void MM_Parse_Dim(ParseContext context)
     {
         // Look for variable name
-        MM_Match(context.Lexer, TokenType.Identifier);
+        ErrUtil.Match(context.Lexer, TokenType.Identifier);
         // Look for open bracket
         context.Lexer.Next();
         var close = context.Lexer.Current.Type switch
         {
             TokenType.LParen => TokenType.RParen,
             TokenType.LSqu => TokenType.RSqu,
-            _ => throw MM_Err_BadMatch(context.Lexer.Current, [TokenType.LParen, TokenType.LSqu]),
+            _ => throw ErrUtil.BadMatch(context.Lexer.Current, [TokenType.LParen, TokenType.LSqu]),
         };
         // Skip over dimensions
         context.Lexer.Next();
-        MM_ParseArguments(context, close);
+        context.ExprEval.ParseArguments(close);
     }
 
     private void MM_Exec_Dim()
     {
         // Look for variable name
-        MM_Match(f_Lexer, TokenType.Identifier);
+        ErrUtil.Match(f_Lexer, TokenType.Identifier);
         var id = f_Lexer.Current;
         f_Lexer.Next();
         // Determine close bracket (we know this is the open bracket)
@@ -1372,8 +985,8 @@ internal partial class InterpreterContext
         f_Lexer.Next();
         // Extract dimensions
         int[] dims = [..
-            from rawDim in MM_ExecArguments(close)
-            select MM_Call(id, () => {
+            from rawDim in f_ExprEvaluator.Arguments(close)
+            select ErrUtil.Call(id, () => {
                 var v = CmdFuncUtil.ConvertToInt(rawDim);
                 if (v < 0) throw new BasicException("Negative index.");
                 return v; })];
@@ -1393,18 +1006,55 @@ internal partial class InterpreterContext
 
     #endregion
 
+    #region Const
+
+    /// <remarks>Assume<br/>- <paramref name="context"/> is not null</remarks>
+    private static void MM_Parse_Const(ParseContext context)
+    {
+        var reFrom = context.Lexer.PeekPrev().Location;
+        // Constant name; we know it's there
+        var name = context.Lexer.Current.Operand[1..];
+        context.Lexer.Next();
+        // Equals
+        ErrUtil.Match(context.Lexer, TokenType.Equal);
+        context.Lexer.Next();
+        // Value
+        context.Stack!.Current!.VisibleConstants[name].Value = context.ExprEval.Expression();
+        // Add to redirects
+        context.Stack!.Current.ConstantRedirects.Add(reFrom, context.Lexer.Current.Location);
+    }
+
+    private void MM_Exec_Const()
+    {
+        f_Lexer.Goto(f_Stack!.Current!.Def.Redirects[f_Lexer.PeekPrev().Location]);
+    }
+
+    #endregion
+
+    #region End
+
+    /// <remarks>Assume<br/>- <paramref name="context"/> is not null</remarks>
+    private static void MM_Parse_End(ParseContext context) { }
+
+    private void MM_Exec_End()
+    {
+        f_Lexer.Goto(f_Stack.Current!.Def.Exit);
+    }
+
+    #endregion
+
     #region Goto
 
     /// <remarks>Assume<br/>- <paramref name="context"/> is not null</remarks>
     private static void MM_Parse_Goto(ParseContext context)
     {
-        MM_Match(context.Lexer, TokenType.Identifier);
+        ErrUtil.Match(context.Lexer, TokenType.Identifier);
         context.Lexer.Next();
     }
 
     private void MM_Exec_Goto()
     {
-        MM_Match(f_Lexer, TokenType.Identifier);
+        ErrUtil.Match(f_Lexer, TokenType.Identifier);
         var scope = f_Stack.Current!;
         // Locate label
         var name = f_Lexer.Current;
@@ -1421,13 +1071,13 @@ internal partial class InterpreterContext
     /// <remarks>Assume<br/>- <paramref name="context"/> is not null</remarks>
     private static void MM_Parse_Gosub(ParseContext context)
     {
-        MM_Match(context.Lexer, TokenType.Identifier);
+        ErrUtil.Match(context.Lexer, TokenType.Identifier);
         context.Lexer.Next();
     }
 
     private void MM_Exec_Gosub()
     {
-        MM_Match(f_Lexer, TokenType.Identifier);
+        ErrUtil.Match(f_Lexer, TokenType.Identifier);
         var scope = f_Stack.Current!;
         // Note label name
         var name = f_Lexer.Current;
@@ -1451,8 +1101,8 @@ internal partial class InterpreterContext
     private static void MM_Parse_Return(ParseContext context)
     {
         if (!context.Lexer.Current.IsEOLOrColon())
-            MM_ParseExpression(context);
-        MM_MatchEOLOrColon(context.Lexer);
+            context.ExprEval.ParseExpression();
+        ErrUtil.MatchEOLOrColon(context.Lexer);
     }
 
     private void MM_Exec_Return()
@@ -1460,7 +1110,7 @@ internal partial class InterpreterContext
         var scope = f_Stack.Current!;
         if (scope.SubStack.Count > 0)
         {
-            MM_MatchEOLOrColon(f_Lexer);
+            ErrUtil.MatchEOLOrColon(f_Lexer);
             f_Lexer.Goto(scope.SubStack.Pop());
         }
         else if (f_Stack.Count > 1)
@@ -1468,7 +1118,7 @@ internal partial class InterpreterContext
             if (scope.Output.Count > 0)
             {
                 if (!f_Lexer.Current.IsEOLOrColon())
-                    scope.Output[0].Value = MM_ExecExpression();
+                    scope.Output[0].Value = f_ExprEvaluator.Expression();
             }
             f_Lexer.Goto(scope.Def.Exit);
         }
@@ -1487,7 +1137,7 @@ internal partial class InterpreterContext
     /// <remarks>Assume<br/>- <paramref name="context"/> is not null</remarks>
     private static void MM_Parse_Def(ParseContext context)
     {
-        var defend = context.Stack.Current!.Def1.Redirects[
+        var defend = context.Stack.Current!.Def1.CallableRedirects[
             context.Lexer.PeekPrev().Location];
         context.Lexer.Goto(defend);
     }
@@ -1496,6 +1146,15 @@ internal partial class InterpreterContext
     {
         f_Lexer.Goto(f_Stack!.Current!.Def.Redirects[f_Lexer.PeekPrev().Location]);
     }
+
+    #endregion
+
+    #region EndDef
+
+    /// <remarks>Assume<br/>- <paramref name="context"/> is not null</remarks>
+    private static void MM_Parse_EndDef(ParseContext context) { }
+
+    private void MM_Exec_EndDef() { }
 
     #endregion
 
@@ -1522,8 +1181,8 @@ internal partial class InterpreterContext
         // Push to stack
         context.Stack.Current!.BlockStack.Push(context.Lexer.PeekPrev().Type);
         // Find rest of statement
-        MM_ParseExpression(context);
-        MM_Match(context.Lexer, TokenType.Then);
+        context.ExprEval.ParseExpression();
+        ErrUtil.Match(context.Lexer, TokenType.Then);
         context.Lexer.Next();
     }
 
@@ -1531,7 +1190,7 @@ internal partial class InterpreterContext
     {
         bool conditionMet()
         {
-            if ((bool)MM_ExecExpression())
+            if ((bool)f_ExprEvaluator.Expression())
             {
                 // Skip THEN token (no need to check; we know it's there)
                 f_Lexer.Next();
@@ -1590,8 +1249,8 @@ internal partial class InterpreterContext
         context.Stack.Current!.BlockStack.Pop();
         context.Stack.Current!.BlockStack.Push(context.Lexer.PeekPrev().Type);
         // Find rest of statement
-        MM_ParseExpression(context);
-        MM_Match(context.Lexer, TokenType.Then);
+        context.ExprEval.ParseExpression();
+        ErrUtil.Match(context.Lexer, TokenType.Then);
         context.Lexer.Next();
     }
 
@@ -1634,21 +1293,21 @@ internal partial class InterpreterContext
         // Push to stack
         context.Stack.Current!.BlockStack.Push(context.Lexer.PeekPrev().Type);
         // Variable
-        MM_Match(context.Lexer, TokenType.Identifier);
+        ErrUtil.Match(context.Lexer, TokenType.Identifier);
         context.Lexer.Next();
         // Initial value
-        MM_Match(context.Lexer, TokenType.Equal);
+        ErrUtil.Match(context.Lexer, TokenType.Equal);
         context.Lexer.Next();
-        MM_ParseExpression(context);
+        context.ExprEval.ParseExpression();
         // Last value
-        MM_Match(context.Lexer, TokenType.To);
+        ErrUtil.Match(context.Lexer, TokenType.To);
         context.Lexer.Next();
-        MM_ParseExpression(context);
+        context.ExprEval.ParseExpression();
         // Is there an explicit step amount?
         if (context.Lexer.Current.Type == TokenType.Step)
         {
             context.Lexer.Next();
-            MM_ParseExpression(context);
+            context.ExprEval.ParseExpression();
         }
     }
 
@@ -1665,17 +1324,17 @@ internal partial class InterpreterContext
             f_Lexer.Next();
             // Initial value
             f_Lexer.Next(); // We already know equals sign is there
-            var initValue = MM_ExecExpression();
+            var initValue = f_ExprEvaluator.Expression();
             MM_GetOrCreateVar(varName).ValueRef.Value = initValue;
             // Last value
             f_Lexer.Next(); // We already know TO keyword is there
-            var to = MM_ExecExpression();
+            var to = f_ExprEvaluator.Expression();
             // Determine step
             Value step;
             if (f_Lexer.Current.Type == TokenType.Step)
             {
                 f_Lexer.Next();
-                step = MM_ExecExpression();
+                step = f_ExprEvaluator.Expression();
             }
             else
             {
@@ -1711,7 +1370,7 @@ internal partial class InterpreterContext
     {
         var scope = f_Stack.Current!;
         if (scope.ForStack.Count == 0)
-            throw MM_Err_Unexpected(f_Lexer[f_Lexer.CurrentIndex - 1]);
+            throw ErrUtil.Unexpected(f_Lexer[f_Lexer.CurrentIndex - 1]);
         // Is there a variable specified?
         if (f_Lexer.Current.Type == TokenType.Identifier)
         {
@@ -1739,7 +1398,7 @@ internal partial class InterpreterContext
     {
         var scope = f_Stack.Current!;
         if (scope.ForStack.Count == 0)
-            throw MM_Err_Unexpected(f_Lexer[f_Lexer.CurrentIndex - 1]);
+            throw ErrUtil.Unexpected(f_Lexer[f_Lexer.CurrentIndex - 1]);
         var stackItem = scope.ForStack.Current!;
         try
         {
@@ -1782,7 +1441,7 @@ internal partial class InterpreterContext
     {
         var scope = f_Stack.Current!;
         if (!scope.ForStack.TryPop(out var stackItem))
-            throw MM_Err_Unexpected(f_Lexer[f_Lexer.CurrentIndex - 1]);
+            throw ErrUtil.Unexpected(f_Lexer[f_Lexer.CurrentIndex - 1]);
         // Goto end of loop
         f_Lexer.Goto(stackItem.BlockEnd);
     }

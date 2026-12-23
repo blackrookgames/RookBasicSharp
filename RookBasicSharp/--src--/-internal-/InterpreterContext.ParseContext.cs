@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 
 namespace RookBasicSharp;
@@ -19,8 +19,8 @@ internal partial class InterpreterContext
         {
             private readonly ParseContext f_ParseContext = parseContext;
             public Lexer Lexer => f_ParseContext.Lexer;
-            public void Match(TokenType type) => MM_Match(f_ParseContext.Lexer, type);
-            public void SkipExpression() => MM_ParseExpression(f_ParseContext);
+            public void Match(TokenType type) => ErrUtil.Match(f_ParseContext.Lexer, type);
+            public void SkipExpression() => f_ParseContext.ExprEval.ParseExpression();
         }
 
         #endregion
@@ -31,27 +31,33 @@ internal partial class InterpreterContext
         /// <param name="lexer">Lexical analyzer</param>
         /// <param name="global">Global scope source</param>
         /// <param name="callables">Global callables</param>
+        /// <param name="constants">Global constants</param>
         /// <exception cref="ArgumentNullException">
         ///     <paramref name="lexer"/> is null
         ///     <br/>or<br/>
         ///     <paramref name="global"/> is null
         ///     <br/>or<br/>
         ///     <paramref name="callables"/> is null
+        ///     <br/>or<br/>
+        ///     <paramref name="constants"/> is null
         /// </exception>
-        public ParseContext(Lexer lexer, ScopeDef1Src global, IEnumerable<Callable> callables)
+        public ParseContext(Lexer lexer, ScopeDef1Src global, 
+            IEnumerable<Callable> callables, IEnumerable<Constant> constants)
         {
             ArgumentNullException.ThrowIfNull(lexer);
             ArgumentNullException.ThrowIfNull(global);
             try
             {
+                // ExprEval
+                f_ExprEval = new(this);
                 // Lexer
-                Lexer = lexer;
+                f_Lexer = lexer;
                 // Global
-                Global = new(global, [], 
-                    from callable in callables
-                    select callable.Header);
+                f_Global = new(global, [], 
+                    from callable in callables select callable.Header,
+                    constants);
                 // Stack
-                Stack = new();
+                f_Stack = new();
                 // Specials
                 CallableCollection specials = [];
                 foreach (var callable in callables)
@@ -59,34 +65,50 @@ internal partial class InterpreterContext
                     if (callable.Header.Special)
                         specials.TryAdd(callable);
                 }
-                Specials = specials.AsReadOnly();
+                f_Specials = specials.AsReadOnly();
                 // SkipContext
-                SkipContext = new SkipContextType(this);
+                f_SkipContext = new SkipContextType(this);
                 // Push global scope to stack
-                Stack.Push(Global);
+                f_Stack.Push(f_Global);
             }
             catch when (callables is null)
             { throw new ArgumentNullException(nameof(callables)); }
+            catch when (constants is null)
+            { throw new ArgumentNullException(nameof(constants)); }
         }
+
+        #endregion
+
+        #region fields
+
+        private readonly ConstEvaluator f_ExprEval;
+        private readonly Lexer f_Lexer;
+        private readonly ScopeDef2Src f_Global;
+        private readonly QuickStack<ScopeDef2Src> f_Stack;
+        private readonly IROCallableCollection f_Specials;
+        private readonly ICallableSkipContext f_SkipContext;
 
         #endregion
 
         #region properties
 
+        /// <summary>Expression Evaluator</summary>
+        public ConstEvaluator ExprEval => f_ExprEval;
+
         /// <summary>Lexical analyzer</summary>
-        public Lexer Lexer { get; }
+        public Lexer Lexer => f_Lexer;
 
         /// <summary>Global scope</summary>
-        public ScopeDef2Src Global { get; }
+        public ScopeDef2Src Global => f_Global;
 
         /// <summary>Stack</summary>
-        public QuickStack<ScopeDef2Src> Stack { get; }
+        public QuickStack<ScopeDef2Src> Stack => f_Stack;
 
         /// <summary>Special commands</summary>
-        public IROCallableCollection Specials { get; }
+        public IROCallableCollection Specials => f_Specials;
 
         /// <summary>Skip context</summary>
-        public ICallableSkipContext SkipContext { get; }
+        public ICallableSkipContext SkipContext => f_SkipContext;
 
         #endregion
     }

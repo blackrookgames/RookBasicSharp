@@ -14,6 +14,7 @@ internal partial class InterpreterContext
         public LineColumnCoord Entry { get; set; }
         public LineColumnCoord Exit { get; set; }
         
+        public Dictionary<CaselessString, LineColumnCoord> LocalConsts { get; } = [];
         public LocalVarsSrc LocalVars { get; } = [];
         public Dictionary<LineColumnCoord, LineColumnCoord> Ifs { get; } = [];
         public Dictionary<LineColumnCoord, LineColumnCoord> Fors { get; } = [];
@@ -37,7 +38,7 @@ internal partial class InterpreterContext
                 throw new BasicException("ELSEIF without ENDIF.");
             if (token.Type == TokenType.For)
                 throw new BasicException("FOR without NEXT.");
-            throw MM_Err_Unexpected(token);
+            throw ErrUtil.Unexpected(token);
         }
 
         #endregion

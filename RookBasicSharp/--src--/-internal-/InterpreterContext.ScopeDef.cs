@@ -62,16 +62,22 @@ internal partial class InterpreterContext
                     select new KeyValuePair<CallableHeader, ScopeDef>(
                         kvp.Key, new(context, kvp.Value))
                     ).ToImmutableDictionary();
-                Redirects = src.Def1.Redirects;
+                Redirects = new Dictionary<LineColumnCoord, LineColumnCoord>(
+                    src.Def1.CallableRedirects.Concat(src.ConstantRedirects)
+                    ).ToImmutableDictionary();
                 // Labels
                 Labels = src.Labels.ToImmutableDictionary();
                 // Calls
                 Calls = src.Calls.ToImmutableDictionary();
                 // VisibleVariables
                 VisibleVariables = src.VisibleVariables;
-                // VisibleCallableHeaders
-                f_VisibleCallableHeaders = src.VisibleCallables;
-                // Do NOT set VisibleCallables
+                // VisibleCallableHeaders; Do NOT set VisibleCallables
+                f_VisibleCallableHeaders = src.VisibleCallables; // 
+                // VisibleConstants
+                ConstantCollection visibleConstants = [..
+                    from kvp in src.VisibleConstants
+                    select new Constant(kvp.Key, kvp.Value.Value)];
+                VisibleConstants = visibleConstants.AsReadOnly();
             }
             catch when (src is null)
             { throw new ArgumentNullException(nameof(src)); }
@@ -102,6 +108,7 @@ internal partial class InterpreterContext
         public ImmutableDictionary<LineColumnCoord, CallableHeader> Calls { get; }
         public ImmutableHashSet<string> VisibleVariables { get; }
         public IROCallableCollection VisibleCallables => f_VisibleCallables;
+        public IROConstantCollection VisibleConstants { get; }
 
         #endregion
 
@@ -198,11 +205,15 @@ internal partial class InterpreterContext
                     var ling = LingUtil.Connect(scopeDef.LocalVars.Output, null);
                     output.WriteLine($"{indent}Output: {ling}");
                 }
+                // Visible Constants
+                output.WriteLine($"{indent}Visible Constants:");
+                foreach (var constant in scopeDef.VisibleConstants.Select(c => c.Name).Order())
+                    output.WriteLine($"{indent2}{constant}");
                 // Visible Variables
                 output.WriteLine($"{indent}Visible Variables:");
                 foreach (var variable in scopeDef.VisibleVariables.Order())
                     output.WriteLine($"{indent2}{variable}");
-                // Visible Variables
+                // Visible Callables
                 output.WriteLine($"{indent}Visible Callables:");
                 foreach (var callable in scopeDef.VisibleCallables.Select(c => c.Header).Order())
                     output.WriteLine($"{indent2}{callable}");

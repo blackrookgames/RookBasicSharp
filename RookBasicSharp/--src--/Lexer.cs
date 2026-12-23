@@ -52,9 +52,8 @@ public class Lexer : IReadOnlyList<Token>
                         ++xend;
                     }
                     var identifier = line[x..xend];
-                    string identifierCap = identifier.ToUpper();
                     // Is it a comment?
-                    if (identifierCap == "REM")
+                    if (identifier.Equals("REM", StringComparison.OrdinalIgnoreCase))
                     {
                         x = line.Length;
                         continue;
@@ -62,34 +61,8 @@ public class Lexer : IReadOnlyList<Token>
                     // No! Make sure a line-continuation symbol has not been given
                     if (!eol) unexpected(c, coord);
                     // What is it?
-                    var tokenType = identifierCap switch
-                    {
-                        "LET" => TokenType.Let,
-                        "DIM" => TokenType.Dim,
-                        "END" => TokenType.End,
-                        "GOTO" => TokenType.Goto,
-                        "GOSUB" => TokenType.Gosub,
-                        "RETURN" => TokenType.Return,
-                        "DEF" => TokenType.Def,
-                        "ENDDEF" => TokenType.EndDef,
-                        "LOCAL" => TokenType.Local,
-                        "IF" => TokenType.If,
-                        "ENDIF" => TokenType.EndIf,
-                        "THEN" => TokenType.Then,
-                        "ELSE" => TokenType.Else,
-                        "ELSEIF" => TokenType.ElseIf,
-                        "FOR" => TokenType.For,
-                        "TO" => TokenType.To,
-                        "STEP" => TokenType.Step,
-                        "NEXT" => TokenType.Next,
-                        "CONTINUE" => TokenType.Continue,
-                        "BREAK" => TokenType.Break,
-                        "OUT" => TokenType.Out,
-                        "OR" => TokenType.Or,
-                        "AND" => TokenType.And,
-                        "NOT" => TokenType.Not,
-                        _ => TokenType.Identifier,
-                    };
+                    if (!KEYWORDS.TryGetValue(identifier, out var tokenType))
+                        tokenType = TokenType.Identifier;
                     tokens.Add(new(tokenType, coord, identifier));
                     // Next
                     x = xend;
@@ -121,6 +94,24 @@ public class Lexer : IReadOnlyList<Token>
                         throw new BasicException($"{digits} is not a valid number.", coord);
                     // Add number
                     tokens.Add(new(coord, digits, value));
+                    // Next
+                    x = xend;
+                    continue;
+                }
+                // No! Is this a constant?
+                if (c == '#')
+                {
+                    // Extract name
+                    var xend = x + 1;
+                    while (xend < line.Length)
+                    {
+                        if (!line[xend].IsLetterDigitOrUnderscore())
+                            break;
+                        ++xend;
+                    }
+                    var name = line[x..xend];
+                    // Add number
+                    tokens.Add(new(TokenType.Constant, coord, name));
                     // Next
                     x = xend;
                     continue;
@@ -236,6 +227,44 @@ public class Lexer : IReadOnlyList<Token>
         f_Current = f_Tokens[0];
         
     }
+
+    #endregion
+
+    #region const
+
+    private static readonly ImmutableDictionary<string, TokenType> KEYWORDS =
+        new Dictionary<string, TokenType>(StringComparer.OrdinalIgnoreCase) {
+        { "LET", TokenType.Let },
+        { "DIM", TokenType.Dim },
+        { "CONST", TokenType.Const },
+        { "END", TokenType.End },
+        { "GOTO", TokenType.Goto },
+        { "GOSUB", TokenType.Gosub },
+        { "RETURN", TokenType.Return },
+        { "DEF", TokenType.Def },
+        { "ENDDEF", TokenType.EndDef },
+        { "LOCAL", TokenType.Local },
+        { "IF", TokenType.If },
+        { "ENDIF", TokenType.EndIf },
+        { "THEN", TokenType.Then },
+        { "ELSE", TokenType.Else },
+        { "ELSEIF", TokenType.ElseIf },
+        { "FOR", TokenType.For },
+        { "TO", TokenType.To },
+        { "STEP", TokenType.Step },
+        { "NEXT", TokenType.Next },
+        { "WHILE", TokenType.While },
+        { "WEND", TokenType.WEnd },
+        { "CONTINUE", TokenType.Continue },
+        { "BREAK", TokenType.Break },
+        { "DATA", TokenType.Data },
+        { "READ", TokenType.Read },
+        { "RESTORE", TokenType.Restore },
+        { "OUT", TokenType.Out },
+        { "OR", TokenType.Or },
+        { "AND", TokenType.And },
+        { "NOT", TokenType.Not },
+    }.ToImmutableDictionary(StringComparer.OrdinalIgnoreCase);
 
     #endregion
 

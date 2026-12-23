@@ -9,7 +9,7 @@ public readonly struct CallableHeader :
 {
     #region init
 
-    private CallableHeader(string name, bool special, int inputCount, int outputCount)
+    private CallableHeader(CaselessString name, bool special, int inputCount, int outputCount)
     {
         f_Name = name;
         f_Special = special;
@@ -21,7 +21,7 @@ public readonly struct CallableHeader :
 
     #region fields
 
-    private readonly string? f_Name;
+    private readonly CaselessString? f_Name;
     private readonly bool f_Special;
     private readonly int f_InputCount;
     private readonly int f_OutputCount;
@@ -31,7 +31,7 @@ public readonly struct CallableHeader :
     #region properties
 
     /// <summary>Name of user-defined item (case-insensitive)</summary>
-    public string Name => f_Name ?? "";
+    public CaselessString Name => f_Name ?? CaselessString.Empty;
 
     /// <summary>Whether or not this is a special command</summary>
     public bool Special => f_Special;
@@ -69,7 +69,7 @@ public readonly struct CallableHeader :
     private bool MM_Equals(CallableHeader other)
     {
         // Compare names (use property, NOT field)
-        if (!string.Equals(Name, other.Name, StringComparison.OrdinalIgnoreCase))
+        if (Name != other.Name)
             return false;
         // Check if special?
         if (f_Special != other.f_Special)
@@ -89,7 +89,7 @@ public readonly struct CallableHeader :
     private int MM_CompareTo(CallableHeader other)
     {
         // Compare names (use property, NOT field)
-        var cmp = string.Compare(Name, other.Name, StringComparison.OrdinalIgnoreCase);
+        var cmp = Name.CompareTo(other.Name);
         if (cmp != 0) return cmp;
         // Check if special?
         if (f_Special != other.f_Special)
@@ -121,13 +121,13 @@ public readonly struct CallableHeader :
     ///     accepts any number of output arguments)
     /// </param>
     /// <returns>Created header</returns>
-    public static CallableHeader CreateRegular(string name, int inputCount, int outputCount) =>
+    public static CallableHeader CreateRegular(CaselessString name, int inputCount, int outputCount) =>
         new(name, false, inputCount, outputCount);
 
     /// <summary>Creates a header for a special command</summary>
     /// <param name="name">Name of user-defined item (case-insensitive)</param>
     /// <returns>Created header</returns>
-    public static CallableHeader CreateSpecial(string name) =>
+    public static CallableHeader CreateSpecial(CaselessString name) =>
         new(name, true, 0, 0);
 
     #endregion
@@ -156,7 +156,7 @@ public readonly struct CallableHeader :
     public readonly override string ToString()
     {
         StringBuilder sb = new();
-        sb.Append(f_Name?.ToUpper());
+        sb.Append(f_Name?.ToString());
         if (Special)
         {
             sb.Append(" **");
@@ -230,7 +230,7 @@ public readonly struct CallableHeader :
     /// <returns>Hash code for the <see cref="CallableHeader"/></returns>
     public readonly override int GetHashCode()
     {
-        return Name.ToUpper().GetHashCode(); // Get property, NOT field
+        return Name.GetHashCode(); // Get property, NOT field
     }
 
     #endregion

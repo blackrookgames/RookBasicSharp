@@ -23,12 +23,12 @@ internal partial class InterpreterContext
 
         public Value Expression()
         {
-            return Scope.Def.Context.MM_ExecExpression();
+            return Scope.Def.Context.f_ExprEvaluator.Expression();
         }
 
         public void Match(TokenType type)
         {
-            MM_Match(Scope.Def.Context.f_Lexer, type);
+            ErrUtil.Match(Scope.Def.Context.f_Lexer, type);
         }
 
         ICallableScope ICallableSpecialContext.Scope => Scope;
