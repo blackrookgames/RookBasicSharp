@@ -66,7 +66,7 @@ internal class StringOperators : ValueOperators
 
     public override Value DimLength(Value input, int index)
     {
-        CmdFuncUtil.CheckIndexRange(index, input.Dims - 1);
+        BasicException.AssertIndexRange(index, input.Dims - 1);
         return new(input.AsString().Length);
     }
 
@@ -77,7 +77,7 @@ internal class StringOperators : ValueOperators
             PP_AssertDimMatch(input, indexes.Count);
             var str = input.AsString();
             var i = CmdFuncUtil.ConvertToInt(indexes[0]);
-            CmdFuncUtil.CheckIndexRange(i, str.Length - 1);
+            BasicException.AssertIndexRange(i, str.Length - 1);
             return new(str[i].ToString());
         }
         catch when (indexes is null)

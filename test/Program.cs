@@ -16,8 +16,8 @@ namespace test
 
         static void Rnd(ICallableActionContext context)
         {
-            CmdFuncUtil.CheckArgRange(context, max: 2);
-            CmdFuncUtil.CheckOutArgCount(context, 1);
+            BasicException.AssertArgRange(context, max: 2);
+            BasicException.AssertOutArgCount(context, 1);
             if (context.Input.Count > 0)
             {
                 var arg0 = (long)Math.Ceiling(context.Input[0].AsReal());

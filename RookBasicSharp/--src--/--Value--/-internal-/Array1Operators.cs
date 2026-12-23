@@ -18,7 +18,7 @@ internal class Array1Operators : ArrayOperators
             PP_AssertDimMatch(input, indexes.Count);
             var array = input.AsArray();
             var i = CmdFuncUtil.ConvertToInt(indexes[0]);
-            CmdFuncUtil.CheckIndexRange(i, array.Length - 1);
+            BasicException.AssertIndexRange(i, array.Length - 1);
             return (array, i);
         }
         catch when (indexes is null)

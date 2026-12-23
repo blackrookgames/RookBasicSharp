@@ -22,9 +22,9 @@ internal class Array3Operators : ArrayOperators
             var i0 = CmdFuncUtil.ConvertToInt(indexes[0]);
             var i1 = CmdFuncUtil.ConvertToInt(indexes[1]);
             var i2 = CmdFuncUtil.ConvertToInt(indexes[2]);
-            CmdFuncUtil.CheckIndexRange(i0, array.Dim0 - 1);
-            CmdFuncUtil.CheckIndexRange(i1, array.Dim1 - 1);
-            CmdFuncUtil.CheckIndexRange(i2, array.Dim2 - 1);
+            BasicException.AssertIndexRange(i0, array.Dim0 - 1);
+            BasicException.AssertIndexRange(i1, array.Dim1 - 1);
+            BasicException.AssertIndexRange(i2, array.Dim2 - 1);
             return (array, i0, i1, i2);
         }
         catch when (indexes is null)

@@ -26,8 +26,7 @@ internal partial class InterpreterContext
                 Exit = src.Exit;
                 LocalVars = new(src.LocalVars);
                 LocalConsts = src.LocalConsts.ToImmutableDictionary();
-                Ifs = src.Ifs.ToImmutableDictionary();
-                Fors = src.Fors.ToImmutableDictionary();
+                Blocks = src.Blocks.ToImmutableDictionary();
                 CallableRedirects = new Dictionary<LineColumnCoord, LineColumnCoord>(
                     from kvp in src.Nested
                     select new KeyValuePair<LineColumnCoord, LineColumnCoord>(
@@ -48,8 +47,7 @@ internal partial class InterpreterContext
         
         public LocalVars LocalVars { get; }
         public ImmutableDictionary<CaselessString, LineColumnCoord> LocalConsts { get; }
-        public ImmutableDictionary<LineColumnCoord, LineColumnCoord> Ifs { get; }
-        public ImmutableDictionary<LineColumnCoord, LineColumnCoord> Fors { get; }
+        public ImmutableDictionary<LineColumnCoord, BlockInfo> Blocks { get; }
         public ImmutableDictionary<LineColumnCoord, LineColumnCoord> CallableRedirects { get; }
 
         #endregion

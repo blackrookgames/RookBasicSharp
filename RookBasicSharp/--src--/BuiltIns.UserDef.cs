@@ -17,10 +17,10 @@ public static partial class BuiltIns
     [BuiltIn("ARGV", 1, 1)]
     public static void ArgV(ICallableActionContext context)
     {
-        CmdFuncUtil.CheckArgCount(context, 1);
-        CmdFuncUtil.CheckOutArgCount(context, 1);
+        BasicException.AssertArgCount(context, 1);
+        BasicException.AssertOutArgCount(context, 1);
         var index = CmdFuncUtil.ConvertToInt(context.Input[0]);
-        CmdFuncUtil.CheckIndexRange(index, context.Scope.Input.Count - 1);
+        BasicException.AssertIndexRange(index, context.Scope.Input.Count - 1);
         context.Output[0].Value = context.Scope.Input[index];
     }
 
@@ -39,8 +39,8 @@ public static partial class BuiltIns
     [BuiltIn("ARGC", 0, 1)]
     public static void ArgC(ICallableActionContext context)
     {
-        CmdFuncUtil.CheckArgCount(context, 0);
-        CmdFuncUtil.CheckOutArgCount(context, 1);
+        BasicException.AssertArgCount(context, 0);
+        BasicException.AssertOutArgCount(context, 1);
         context.Output[0].Value = new(context.Scope.Input.Count);
     }
 
@@ -59,10 +59,10 @@ public static partial class BuiltIns
     [BuiltIn("OUTV", 2, 0)]
     public static void OutV(ICallableActionContext context)
     {
-        CmdFuncUtil.CheckArgCount(context, 2);
-        CmdFuncUtil.CheckOutArgCount(context, 0);
+        BasicException.AssertArgCount(context, 2);
+        BasicException.AssertOutArgCount(context, 0);
         var index = CmdFuncUtil.ConvertToInt(context.Input[0]);
-        CmdFuncUtil.CheckIndexRange(index, context.Scope.Output.Count - 1);
+        BasicException.AssertIndexRange(index, context.Scope.Output.Count - 1);
         context.Scope.Output[index].Value = context.Input[1];
     }
 
@@ -81,8 +81,8 @@ public static partial class BuiltIns
     [BuiltIn("OUTC", 0, 1)]
     public static void OutC(ICallableActionContext context)
     {
-        CmdFuncUtil.CheckArgCount(context, 0);
-        CmdFuncUtil.CheckOutArgCount(context, 1);
+        BasicException.AssertArgCount(context, 0);
+        BasicException.AssertOutArgCount(context, 1);
         context.Output[0].Value = new(context.Scope.Output.Count);
     }
 

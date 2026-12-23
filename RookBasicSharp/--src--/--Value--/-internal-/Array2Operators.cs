@@ -21,8 +21,8 @@ internal class Array2Operators : ArrayOperators
             var array = input.AsArray2();
             var i0 = CmdFuncUtil.ConvertToInt(indexes[0]);
             var i1 = CmdFuncUtil.ConvertToInt(indexes[1]);
-            CmdFuncUtil.CheckIndexRange(i0, array.Dim0 - 1);
-            CmdFuncUtil.CheckIndexRange(i1, array.Dim1 - 1);
+            BasicException.AssertIndexRange(i0, array.Dim0 - 1);
+            BasicException.AssertIndexRange(i1, array.Dim1 - 1);
             return (array, i0, i1);
         }
         catch when (indexes is null)

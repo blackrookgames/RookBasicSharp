@@ -17,8 +17,8 @@ public static partial class BuiltIns
     [BuiltIn("STR", 1, 1)]
     public static void Str(ICallableActionContext context)
     {
-        CmdFuncUtil.CheckArgCount(context, 1);
-        CmdFuncUtil.CheckOutArgCount(context, 1);
+        BasicException.AssertArgCount(context, 1);
+        BasicException.AssertOutArgCount(context, 1);
         context.Output[0].Value = context.Input[0].Convert(ValueType.String);
     }
 
@@ -37,8 +37,8 @@ public static partial class BuiltIns
     [BuiltIn("NUM", 1, 1)]
     public static void Num(ICallableActionContext context)
     {
-        CmdFuncUtil.CheckArgCount(context, 1);
-        CmdFuncUtil.CheckOutArgCount(context, 1);
+        BasicException.AssertArgCount(context, 1);
+        BasicException.AssertOutArgCount(context, 1);
         context.Output[0].Value = context.Input[0].Convert(ValueType.Real);
     }
 
@@ -57,8 +57,8 @@ public static partial class BuiltIns
     [BuiltIn("ISSTR", 1, 1)]
     public static void IsStr(ICallableActionContext context)
     {
-        CmdFuncUtil.CheckArgCount(context, 1);
-        CmdFuncUtil.CheckOutArgCount(context, 1);
+        BasicException.AssertArgCount(context, 1);
+        BasicException.AssertOutArgCount(context, 1);
         context.Output[0].Value = new Value(context.Input[0].Type == ValueType.String);
     }
 
@@ -77,8 +77,8 @@ public static partial class BuiltIns
     [BuiltIn("ISNUM", 1, 1)]
     public static void IsNum(ICallableActionContext context)
     {
-        CmdFuncUtil.CheckArgCount(context, 1);
-        CmdFuncUtil.CheckOutArgCount(context, 1);
+        BasicException.AssertArgCount(context, 1);
+        BasicException.AssertOutArgCount(context, 1);
         context.Output[0].Value = new Value(context.Input[0].Type == ValueType.Real);
     }
 
@@ -97,8 +97,8 @@ public static partial class BuiltIns
     [BuiltIn("ISARR", 1, 1)]
     public static void IsArr(ICallableActionContext context)
     {
-        CmdFuncUtil.CheckArgCount(context, 1);
-        CmdFuncUtil.CheckOutArgCount(context, 1);
+        BasicException.AssertArgCount(context, 1);
+        BasicException.AssertOutArgCount(context, 1);
         context.Output[0].Value = new Value(context.Input[0].Type == ValueType.Array);
     }
 

@@ -76,7 +76,7 @@ internal abstract class ArrayOperators : ValueOperators
 
     public override Value DimLength(Value input, int index)
     {
-        CmdFuncUtil.CheckIndexRange(index, input.Dims - 1);
+        BasicException.AssertIndexRange(index, input.Dims - 1);
         return new(PP_AsArray(input).GetDimSize(index));
     }
 

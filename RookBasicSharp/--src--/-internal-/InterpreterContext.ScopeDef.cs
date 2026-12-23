@@ -53,9 +53,8 @@ internal partial class InterpreterContext
                 Exit = src.Def1.Exit;
                 // Local Vars
                 LocalVars = src.Def1.LocalVars;
-                // Ifs, Fors
-                Ifs = src.Def1.Ifs;
-                Fors = src.Def1.Fors;
+                // Blocks
+                Blocks = src.Def1.Blocks;
                 // Nested, Redirects
                 Nested = new Dictionary<CallableHeader, ScopeDef>(
                     from kvp in src.Nested
@@ -100,8 +99,7 @@ internal partial class InterpreterContext
         public LineColumnCoord Entry { get; }
         public LineColumnCoord Exit { get; }
         public LocalVars LocalVars { get; }
-        public ImmutableDictionary<LineColumnCoord, LineColumnCoord> Ifs { get; }
-        public ImmutableDictionary<LineColumnCoord, LineColumnCoord> Fors { get; }
+        public ImmutableDictionary<LineColumnCoord, BlockInfo> Blocks { get; }
         public ImmutableDictionary<CallableHeader, ScopeDef> Nested { get; }
         public ImmutableDictionary<LineColumnCoord, LineColumnCoord> Redirects { get; }
         public ImmutableDictionary<string, LineColumnCoord> Labels { get; }
@@ -217,19 +215,12 @@ internal partial class InterpreterContext
                 output.WriteLine($"{indent}Visible Callables:");
                 foreach (var callable in scopeDef.VisibleCallables.Select(c => c.Header).Order())
                     output.WriteLine($"{indent2}{callable}");
-                // Ifs
-                if (scopeDef.Ifs.Count > 0)
+                // Blocks
+                if (scopeDef.Blocks.Count > 0)
                 {
-                    output.WriteLine($"{indent}Ifs:");
-                    foreach (var item in scopeDef.Ifs)
-                        output.WriteLine($"{indent2}{item}");
-                }
-                // Fors
-                if (scopeDef.Fors.Count > 0)
-                {
-                    output.WriteLine($"{indent}Fors:");
-                    foreach (var item in scopeDef.Fors)
-                        output.WriteLine($"{indent2}{item}");
+                    output.WriteLine($"{indent}Blocks:");
+                    foreach (var item in scopeDef.Blocks.Values)
+                        output.WriteLine($"{indent2}{item.Type.UpCase()} {item.Beg} {item.End}");
                 }
                 // Nested
                 if (scopeDef.Nested.Count > 0)

@@ -28,7 +28,7 @@ internal partial class InterpreterContext
 
         public void Match(TokenType type)
         {
-            ErrUtil.Match(Scope.Def.Context.f_Lexer, type);
+            BasicException.Match(Scope.Def.Context.f_Lexer, type);
         }
 
         ICallableScope ICallableSpecialContext.Scope => Scope;

@@ -31,13 +31,13 @@ internal partial class InterpreterContext
                 // Call function
                 CallableActionContext context = new(
                     f_Context.f_Stack.Current!, args, [new ValueRef()]);
-                ErrUtil.Run(id, () => f_Context.f_Callables[call].Run(context));
+                BasicException.Run(id, () => f_Context.f_Callables[call].Run(context));
                 return context.Output[0].Value;
             }
             // No!
             if (f_Context.f_Variables.TryGet(id.Operand, out var primVar))
                 return primVar.ValueRef.Value;
-            throw ErrUtil.UndeclaredVar(id);
+            throw BasicException.UndeclaredVar(id);
         }
 
         protected override Value PP_Constant(Token constant)

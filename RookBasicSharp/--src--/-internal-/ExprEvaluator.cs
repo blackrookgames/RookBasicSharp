@@ -102,7 +102,7 @@ internal abstract class ExprEvaluator
         {
             PP_Lexer.Next();
             ParseExpression();
-            ErrUtil.Match(PP_Lexer, TokenType.RParen);
+            BasicException.Match(PP_Lexer, TokenType.RParen);
             PP_Lexer.Next();
         }
         // No! Is this a unary operator?
@@ -116,7 +116,7 @@ internal abstract class ExprEvaluator
         // No!
         else
         {
-            throw ErrUtil.Unexpected(PP_Lexer.Current);
+            throw BasicException.Unexpected(PP_Lexer.Current);
         }
     }
 
@@ -188,7 +188,7 @@ internal abstract class ExprEvaluator
                 var curr = oppairs[i];
                 if (PRECEDENS[prev.op.Type] == maxPrec)
                 {
-                    value = ErrUtil.Call(prev.op, () => prev.value.BinOp(curr.value, prev.op.Type));
+                    value = BasicException.Call(prev.op, () => prev.value.BinOp(curr.value, prev.op.Type));
                     oppairs[i] = (value, curr.op);
                     oppairs.RemoveAt(i - 1);
                 }
@@ -224,7 +224,7 @@ internal abstract class ExprEvaluator
             // '(' expr ')'
             PP_Lexer.Next();
             prim = Expression();
-            ErrUtil.Match(PP_Lexer, TokenType.RParen);
+            BasicException.Match(PP_Lexer, TokenType.RParen);
             PP_Lexer.Next();
         }
         else if (PP_Lexer.Current.Type == TokenType.Plus || 
@@ -244,7 +244,7 @@ internal abstract class ExprEvaluator
         }
         else
         {
-            throw ErrUtil.Unexpected(PP_Lexer.Current);
+            throw BasicException.Unexpected(PP_Lexer.Current);
         }
         return prim;
     }

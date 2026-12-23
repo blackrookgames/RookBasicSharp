@@ -23,10 +23,10 @@ internal class Array4Operators : ArrayOperators
             var i1 = CmdFuncUtil.ConvertToInt(indexes[1]);
             var i2 = CmdFuncUtil.ConvertToInt(indexes[2]);
             var i3 = CmdFuncUtil.ConvertToInt(indexes[3]);
-            CmdFuncUtil.CheckIndexRange(i0, array.Dim0 - 1);
-            CmdFuncUtil.CheckIndexRange(i1, array.Dim1 - 1);
-            CmdFuncUtil.CheckIndexRange(i2, array.Dim2 - 1);
-            CmdFuncUtil.CheckIndexRange(i3, array.Dim3 - 1);
+            BasicException.AssertIndexRange(i0, array.Dim0 - 1);
+            BasicException.AssertIndexRange(i1, array.Dim1 - 1);
+            BasicException.AssertIndexRange(i2, array.Dim2 - 1);
+            BasicException.AssertIndexRange(i3, array.Dim3 - 1);
             return (array, i0, i1, i2, i3);
         }
         catch when (indexes is null)

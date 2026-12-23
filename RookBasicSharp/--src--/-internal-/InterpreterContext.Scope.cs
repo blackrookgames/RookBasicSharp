@@ -22,7 +22,7 @@ internal partial class InterpreterContext
         public IReadOnlyList<Value> Input { get; } = input;
         public IReadOnlyList<ValueRef> Output { get; } = output;
         public QuickStack<LineColumnCoord> SubStack { get; } = new();
-        public QuickStack<ForStackItem> ForStack { get; } = new();
+        public QuickStack<LoopItem> LoopStack { get; } = new();
 
         #endregion
 

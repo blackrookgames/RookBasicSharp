@@ -21,8 +21,8 @@ public static partial class BuiltIns
     [BuiltIn("ABS", 1, 1)]
     public static void Abs(ICallableActionContext context)
     {
-        CmdFuncUtil.CheckArgCount(context, 1);
-        CmdFuncUtil.CheckOutArgCount(context, 1);
+        BasicException.AssertArgCount(context, 1);
+        BasicException.AssertOutArgCount(context, 1);
         context.Output[0].Value = new Value(Math.Abs(context.Input[0].AsReal()));
     }
 
@@ -41,8 +41,8 @@ public static partial class BuiltIns
     [BuiltIn("MIN", -1, 1)]
     public static void Min(ICallableActionContext context)
     {
-        CmdFuncUtil.CheckArgRange(context, min: 2);
-        CmdFuncUtil.CheckOutArgCount(context, 1);
+        BasicException.AssertArgRange(context, min: 2);
+        BasicException.AssertOutArgCount(context, 1);
         decimal min = Math.Min(context.Input[0].AsReal(), context.Input[1].AsReal());
         for (int i = 2; i < context.Input.Count; ++i)
             min = Math.Min(min, context.Input[i].AsReal());
@@ -64,8 +64,8 @@ public static partial class BuiltIns
     [BuiltIn("MAX", -1, 1)]
     public static void Max(ICallableActionContext context)
     {
-        CmdFuncUtil.CheckArgRange(context, min: 2);
-        CmdFuncUtil.CheckOutArgCount(context, 1);
+        BasicException.AssertArgRange(context, min: 2);
+        BasicException.AssertOutArgCount(context, 1);
         decimal max = Math.Max(context.Input[0].AsReal(), context.Input[1].AsReal());
         for (int i = 2; i < context.Input.Count; ++i)
             max = Math.Max(max, context.Input[i].AsReal());
@@ -87,8 +87,8 @@ public static partial class BuiltIns
     [BuiltIn("NOT", 1, 1)]
     public static void Not(ICallableActionContext context)
     {
-        CmdFuncUtil.CheckArgCount(context, 1);
-        CmdFuncUtil.CheckOutArgCount(context, 1);
+        BasicException.AssertArgCount(context, 1);
+        BasicException.AssertOutArgCount(context, 1);
         context.Output[0].Value = new Value(context.Input[0].AsReal() == 0 ? 1 : 0);
     }
 

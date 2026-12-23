@@ -16,8 +16,7 @@ internal partial class InterpreterContext
         
         public Dictionary<CaselessString, LineColumnCoord> LocalConsts { get; } = [];
         public LocalVarsSrc LocalVars { get; } = [];
-        public Dictionary<LineColumnCoord, LineColumnCoord> Ifs { get; } = [];
-        public Dictionary<LineColumnCoord, LineColumnCoord> Fors { get; } = [];
+        public Dictionary<LineColumnCoord, BlockInfo> Blocks { get; } = [];
         public Dictionary<CallableHeader, ScopeDef1Src> Nested { get; } = [];
 
         public QuickStack<Token> ExtractionStack { get; } = new();
@@ -38,7 +37,9 @@ internal partial class InterpreterContext
                 throw new BasicException("ELSEIF without ENDIF.");
             if (token.Type == TokenType.For)
                 throw new BasicException("FOR without NEXT.");
-            throw ErrUtil.Unexpected(token);
+            if (token.Type == TokenType.While)
+                throw new BasicException("WHILE without WEND.");
+            throw BasicException.Unexpected(token);
         }
 
         #endregion
