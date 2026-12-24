@@ -22,11 +22,14 @@ internal partial class InterpreterContext
                 new VariableCollection().AsReadOnly();
             private static readonly IROCallableCollection EmptyCallables = 
                 new CallableCollection().AsReadOnly();
+            private static readonly LabelCollectionWrapper EmptyLabels = 
+                new(new Dictionary<string, LineColumnCoord>());
             private static readonly Value[] EmptyInput = [];
             private static readonly ValueRef[] EmptyOutput = [];
 
             public IROVariableCollection Variables => EmptyVariables;
             public IROCallableCollection Callables => EmptyCallables;
+            public IROLabelCollection Labels => EmptyLabels;
             public IReadOnlyList<Value> Input => EmptyInput;
             public IReadOnlyList<ValueRef> Output => EmptyOutput;
         }

@@ -67,7 +67,7 @@ internal abstract class ExprEvaluator
             else
             {
                 // Is operator an actual operator?
-                if (!ExprEvaluator.PRECEDENS.TryGetValue(op.Type, out _)) break;
+                if (!PRECEDENS.TryGetValue(op.Type, out _)) break;
                 // Yes! Get right-hand side
                 PP_Lexer.Next();
                 ParsePrimary();

@@ -13,6 +13,9 @@ public interface ICallableScope
     /// <summary>Commands/functions</summary>
     public IROCallableCollection Callables { get; }
 
+    /// <summary>Labels</summary>
+    public IROLabelCollection Labels { get; }
+
     /// <summary>Scope input</summary>
     public IReadOnlyList<Value> Input { get; }
 

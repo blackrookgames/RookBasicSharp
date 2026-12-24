@@ -13,7 +13,13 @@ internal partial class InterpreterContext
     /// </remarks>
     private class ExprEvaluator(InterpreterContext context) : RookBasicSharp.ExprEvaluator
     {
+        #region fields
+
         private readonly InterpreterContext f_Context = context;
+
+        #endregion
+
+        #region RookBasicSharp.ExprEvaluator
 
         protected override Lexer PP_Lexer => f_Context.f_Lexer;
 
@@ -29,10 +35,7 @@ internal partial class InterpreterContext
                 // Gather arguments
                 var args = Arguments(TokenType.RParen);
                 // Call function
-                CallableActionContext context = new(
-                    f_Context.f_Stack.Current!, args, [new ValueRef()]);
-                BasicException.Run(id, () => f_Context.f_Callables[call].Run(context));
-                return context.Output[0].Value;
+                return f_Context.MM_CallFunction(id, call, args);
             }
             // No!
             if (f_Context.f_Variables.TryGet(id.Operand, out var primVar))
@@ -53,5 +56,7 @@ internal partial class InterpreterContext
         }
 
         protected override void PP_EvalPotFuncCall(LineColumnCoord location, CallableHeader header) { }
+
+        #endregion
     }
 }

@@ -19,8 +19,8 @@ internal partial class InterpreterContext
         {
             private readonly ParseContext f_ParseContext = parseContext;
             public Lexer Lexer => f_ParseContext.Lexer;
-            public void Match(TokenType type) => BasicException.Match(f_ParseContext.Lexer, type);
             public void SkipExpression() => f_ParseContext.ExprEval.ParseExpression();
+            public void SkipPointer() => MM_ParsePointer(f_ParseContext);
         }
 
         #endregion

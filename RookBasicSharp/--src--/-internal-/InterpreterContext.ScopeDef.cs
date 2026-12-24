@@ -65,7 +65,7 @@ internal partial class InterpreterContext
                     src.Def1.CallableRedirects.Concat(src.ConstantRedirects)
                     ).ToImmutableDictionary();
                 // Labels
-                Labels = src.Labels.ToImmutableDictionary();
+                Labels = new(src.Labels.ToImmutableDictionary());
                 // Calls
                 Calls = src.Calls.ToImmutableDictionary();
                 // VisibleVariables
@@ -103,7 +103,7 @@ internal partial class InterpreterContext
         public ImmutableDictionary<LineColumnCoord, BlockInfo> Blocks { get; }
         public ImmutableDictionary<CallableHeader, ScopeDef> Nested { get; }
         public ImmutableDictionary<LineColumnCoord, LineColumnCoord> Redirects { get; }
-        public ImmutableDictionary<string, LineColumnCoord> Labels { get; }
+        public LabelCollectionWrapper Labels { get; }
         public ImmutableDictionary<LineColumnCoord, CallableHeader> Calls { get; }
         public ImmutableHashSet<string> VisibleVariables { get; }
         public IROCallableCollection VisibleCallables => f_VisibleCallables;

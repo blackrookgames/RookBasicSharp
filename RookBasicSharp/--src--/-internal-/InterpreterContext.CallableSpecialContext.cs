@@ -26,9 +26,9 @@ internal partial class InterpreterContext
             return Scope.Def.Context.f_ExprEvaluator.Expression();
         }
 
-        public void Match(TokenType type)
+        public ValueRef Pointer()
         {
-            BasicException.Match(Scope.Def.Context.f_Lexer, type);
+            return Scope.Def.Context.MM_ExecPointer();
         }
 
         ICallableScope ICallableSpecialContext.Scope => Scope;

@@ -30,6 +30,7 @@ internal partial class InterpreterContext
 
         IROVariableCollection ICallableScope.Variables => Def.Context.f_Variables;
         IROCallableCollection ICallableScope.Callables => Def.Context.f_Callables;
+        IROLabelCollection ICallableScope.Labels => Def.Labels;
 
         #endregion
     }

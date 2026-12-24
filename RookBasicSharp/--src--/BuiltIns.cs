@@ -146,16 +146,16 @@ public static partial class BuiltIns
         ArgumentNullException.ThrowIfNull(context);
         while (true)
         {
-            context.Match(TokenType.Identifier);
+            BasicException.Match(context.Lexer, TokenType.Identifier);
 
-            var @var = context.GetOrCreateVariable(context.Lexer.Current.Operand);
+            var valueRef = context.Pointer();
             string? input = context.Interpreter.InStream.ReadLine();
 
             // try to parse as decimal, if failed read value as string
             if (Value.TryParseReal(input, out Value d))
-                @var.ValueRef.Value = d;
+                valueRef.Value = d;
             else
-                @var.ValueRef.Value = new($"{input}");
+                valueRef.Value = new($"{input}");
 
             context.Lexer.Next();
             if (context.Lexer.Current.Type != TokenType.Comma) break;
@@ -177,8 +177,7 @@ public static partial class BuiltIns
         ArgumentNullException.ThrowIfNull(context);
         while (true)
         {
-            context.Match(TokenType.Identifier);
-            context.Lexer.Next();
+            context.SkipPointer();
             if (context.Lexer.Current.Type != TokenType.Comma) break;
             context.Lexer.Next();
         }

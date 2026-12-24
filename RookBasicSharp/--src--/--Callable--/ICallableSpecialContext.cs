@@ -25,13 +25,6 @@ public interface ICallableSpecialContext
     /// </exception>
     public Variable GetOrCreateVariable(string name);
 
-    /// <summary>Asserts that the current token is of the specified type</summary>
-    /// <param name="type">Target type</param>
-    /// <exception cref="BasicException">
-    ///     <see cref="Lexer"/>.Current.Type does not equal <paramref name="type"/>
-    /// </exception>
-    public void Match(TokenType type);
-
     /// <summary>
     ///     Interprets an expression, 
     ///     advancing the lexical analyzer accordingly
@@ -41,4 +34,14 @@ public interface ICallableSpecialContext
     ///     An error occurred
     /// </exception>
     public Value Expression();
+
+    /// <summary>
+    ///     Interprets a reference ("pointer") to a variable or array item, 
+    ///     advancing the lexical analyzer accordingly
+    /// </summary>
+    /// <returns>Value reference</returns>
+    /// <exception cref="BasicException">
+    ///     An error occurred
+    /// </exception>
+    public ValueRef Pointer();
 }
