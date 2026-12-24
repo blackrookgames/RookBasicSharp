@@ -71,7 +71,8 @@ internal partial class InterpreterContext
                 // VisibleVariables
                 VisibleVariables = src.VisibleVariables;
                 // VisibleCallableHeaders; Do NOT set VisibleCallables
-                f_VisibleCallableHeaders = src.VisibleCallables; // 
+                HashSet<CallableHeader> callableHeaders = [..src.VisibleCallables.Keys];
+                f_VisibleCallableHeaders = [.. callableHeaders];
                 // VisibleConstants
                 ConstantCollection visibleConstants = [..
                     from kvp in src.VisibleConstants

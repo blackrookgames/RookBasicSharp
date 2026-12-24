@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 
 namespace RookBasicSharp;
 
@@ -18,7 +19,40 @@ internal partial class InterpreterContext
         {
             var id = f_Parse.Lexer.Current;
             f_Parse.Lexer.Next();
-            throw new BasicException("Not implemented yet.");
+            // Make sure this is a parenthesis
+            if (f_Parse.Lexer.Current.Type != TokenType.LParen)
+            {
+                throw new BasicException(
+                    "Variables cannot be used for defining constants.",
+                    id.Location);
+            }
+            f_Parse.Lexer.Next();
+            // Get arguments
+            var args = Arguments(TokenType.RParen);
+            // Find function
+            var scope = f_Parse.Stack.Current!;
+            var header = CallableHeader.CreateRegular(id.Operand, args.Count, 1);
+            if (CallableUtil.TryFindFunc(scope.VisibleCallables, header, out var compatible))
+            {
+                // Make sure this is a global function
+                if (!scope.VisibleCallables[compatible])
+                {
+                    throw new BasicException(
+                        "User-defined functions cannot be used for defining constants.",
+                        id.Location);
+                }
+                // Call function
+                CallableConstContext context = new(args);
+                f_Parse.GlobalCallables[compatible].Run(context);
+                return context.Output[0].Value;
+            }
+            // This is invalid
+            foreach ((var callable, var isGlobal) in scope.VisibleCallables)
+            {
+                if (callable.Name != id.Operand || (!isGlobal)) continue;
+                throw new BasicException($"Invalid syntax for {id.Operand.UpCase()}.", id.Location);
+            }
+            throw new BasicException($"Unknown function: {id.Operand.UpCase()}.", id.Location);
         }
 
         protected override Value PP_Constant(Token constant)
@@ -42,14 +76,13 @@ internal partial class InterpreterContext
 
         protected override void PP_EvalPotFuncCall(LineColumnCoord location, CallableHeader header)
         {
-            if (CallableUtil.TryFind(
-                f_Parse.Stack.Current!.VisibleCallables, header, out var compatible
-                ) && (!compatible.Special))
+            var scope = f_Parse.Stack.Current!;
+            if (CallableUtil.TryFindFunc(scope.VisibleCallables, header, out var compatible))
             {
                 // Overwrite whatevers currently there (for example, call added when determining 
                 // whether or not a statement was a command or an implicit LET statement)
-                f_Parse.Stack.Current!.Calls.Remove(location);
-                f_Parse.Stack.Current!.Calls.Add(location, compatible);
+                scope.Calls.Remove(location);
+                scope.Calls.Add(location, compatible);
             }
         }
     }

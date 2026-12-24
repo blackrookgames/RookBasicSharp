@@ -58,14 +58,11 @@ internal partial class InterpreterContext
                     constants);
                 // Stack
                 f_Stack = new();
-                // Specials
-                CallableCollection specials = [];
+                // GlobalCallables
+                CallableCollection globalCallables = [];
                 foreach (var callable in callables)
-                {
-                    if (callable.Header.Special)
-                        specials.TryAdd(callable);
-                }
-                f_Specials = specials.AsReadOnly();
+                    globalCallables.TryAdd(callable);
+                f_GlobalCallables = globalCallables.AsReadOnly();
                 // SkipContext
                 f_SkipContext = new SkipContextType(this);
                 // Push global scope to stack
@@ -85,7 +82,7 @@ internal partial class InterpreterContext
         private readonly Lexer f_Lexer;
         private readonly ScopeDef2Src f_Global;
         private readonly QuickStack<ScopeDef2Src> f_Stack;
-        private readonly IROCallableCollection f_Specials;
+        private readonly IROCallableCollection f_GlobalCallables;
         private readonly ICallableSkipContext f_SkipContext;
 
         #endregion
@@ -104,8 +101,8 @@ internal partial class InterpreterContext
         /// <summary>Stack</summary>
         public QuickStack<ScopeDef2Src> Stack => f_Stack;
 
-        /// <summary>Special commands</summary>
-        public IROCallableCollection Specials => f_Specials;
+        /// <summary>Global commands/functions</summary>
+        public IROCallableCollection GlobalCallables => f_GlobalCallables;
 
         /// <summary>Skip context</summary>
         public ICallableSkipContext SkipContext => f_SkipContext;

@@ -892,7 +892,7 @@ internal partial class InterpreterContext
         // This is a special command
     special:
         header = CallableHeader.CreateSpecial(id.Operand);
-        if (context.Specials.TryGet(header, out var special))
+        if (context.GlobalCallables.TryGet(header, out var special))
         {
             context.Lexer.Goto(restore.Location);
             special.Skip(context.SkipContext);
@@ -907,7 +907,7 @@ internal partial class InterpreterContext
         return;
         // This is invalid
     invalid:
-        foreach (var callable in context.Stack.Current!.VisibleCallables)
+        foreach (var callable in context.Stack.Current!.VisibleCallables.Keys)
         {
             if (callable.Name != id.Operand) continue;
             throw new BasicException($"Invalid syntax for {id.Operand.UpCase()}.", id.Location);

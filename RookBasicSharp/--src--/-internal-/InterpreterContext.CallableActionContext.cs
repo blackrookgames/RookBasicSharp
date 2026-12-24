@@ -18,8 +18,8 @@ internal partial class InterpreterContext
         IReadOnlyList<ValueRef> output) : 
         ICallableActionContext
     {
-        public IReadOnlyList<Value> Input { set; get; } = input;
-        public IReadOnlyList<ValueRef> Output { set; get; } = output;
+        public IReadOnlyList<Value> Input { get; } = input;
+        public IReadOnlyList<ValueRef> Output { get; } = output;
         public Scope Scope { get; }= scope;
         public CallableInterpreter Interpreter => Scope.Def.Context.f_CallableInterpreter;
 

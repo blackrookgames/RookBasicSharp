@@ -31,12 +31,14 @@ internal partial class InterpreterContext
             IEnumerable<string> outerVariables,
             IEnumerable<CallableHeader> outerCallables,
             IEnumerable<Constant> outerConstants) :
-            this(src, outerVariables, outerCallables, MM_ExtractConstants(outerConstants))
+            this(src, outerVariables, 
+                MM_ExtractCallables(outerCallables), 
+                MM_ExtractConstants(outerConstants))
         { }
 
         private ScopeDef2Src(ScopeDef1Src src, 
             IEnumerable<string> outerVariables,
-            IEnumerable<CallableHeader> outerCallables,
+            IReadOnlyDictionary<CallableHeader, bool> outerCallables,
             IReadOnlyDictionary<CaselessString, ValueRef> outerConstants)
         {
             try
@@ -46,9 +48,12 @@ internal partial class InterpreterContext
                 // VisibleVariables
                 VisibleVariables = [..outerVariables, ..Def1.LocalVars];
                 // VisibleCallables
-                VisibleCallables = [..outerCallables, .. 
-                    from kvp in src.Nested
-                    select kvp.Key];
+                Dictionary<CallableHeader, bool> callables = [];
+                foreach (var callable in src.Nested.Keys)
+                    callables.Add(callable, false); // Not global
+                foreach ((var header, var isGlobal) in outerCallables)
+                    callables.TryAdd(header, isGlobal);
+                VisibleCallables = callables.AsReadOnly();
                 // VisibleConstants
                 Dictionary<CaselessString, ValueRef> constants = [];
                 foreach (var constant in src.LocalConsts.Keys)
@@ -89,7 +94,7 @@ internal partial class InterpreterContext
 
         public ScopeDef1 Def1 { get; }
         public ImmutableHashSet<string> VisibleVariables { get; }
-        public ImmutableHashSet<CallableHeader> VisibleCallables { get; }
+        public IReadOnlyDictionary<CallableHeader, bool> VisibleCallables { get; }
         public IReadOnlyDictionary<CaselessString, ValueRef> VisibleConstants { get; }
         public Dictionary<string, LineColumnCoord> Labels { get; }
         public Dictionary<LineColumnCoord, CallableHeader> Calls { get; }
@@ -100,6 +105,21 @@ internal partial class InterpreterContext
         #endregion
 
         #region private methods
+
+        private static Dictionary<CallableHeader, bool> MM_ExtractCallables(
+            IEnumerable<CallableHeader> callables,
+            [CallerArgumentExpression(nameof(callables))] string? callablesParam = null)
+        {
+            try
+            {
+                Dictionary<CallableHeader, bool> dict = [];
+                foreach (var callable in callables)
+                    dict.TryAdd(callable, true); // Assume callable is global
+                return dict;
+            }
+            catch when (callables is null)
+            { throw new ArgumentNullException(callablesParam); }
+        }
 
         private static Dictionary<CaselessString, ValueRef> MM_ExtractConstants(
             IEnumerable<Constant> constants,
