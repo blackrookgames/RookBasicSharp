@@ -16,6 +16,9 @@ public interface ICallableScope
     /// <summary>Labels</summary>
     public IROLabelCollection Labels { get; }
 
+    /// <summary>Data reader</summary>
+    public DataReader DataReader { get; }
+
     /// <summary>Scope input</summary>
     public IReadOnlyList<Value> Input { get; }
 

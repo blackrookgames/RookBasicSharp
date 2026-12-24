@@ -67,6 +67,8 @@ internal partial class InterpreterContext
                 Calls = [];
                 // ConstantRedirects
                 ConstantRedirects = [];
+                // DataEntries
+                DataEntries = [];
                 // Nested
                 Nested = new Dictionary<CallableHeader, ScopeDef2Src>(
                     from kvp in src.Nested
@@ -99,6 +101,7 @@ internal partial class InterpreterContext
         public Dictionary<string, LineColumnCoord> Labels { get; }
         public Dictionary<LineColumnCoord, CallableHeader> Calls { get; }
         public Dictionary<LineColumnCoord, LineColumnCoord> ConstantRedirects { get; }
+        public Dictionary<LineColumnCoord, Value> DataEntries { get; }
         public IReadOnlyDictionary<CallableHeader, ScopeDef2Src> Nested { get; }
         public QuickStack<TokenType> BlockStack { get; set; }
         

@@ -512,21 +512,7 @@ public class Lexer : IReadOnlyList<Token>
     /// </returns>
     public int IndexOf(LineColumnCoord coord)
     {
-        // Binary search (since the list is in order)
-        int beg = 0;
-        int end = f_Tokens.Count;
-        while (beg < end)
-        {
-            int mid = (beg + end) / 2;
-            var token = f_Tokens[mid];
-            if (token.Location == coord)
-                return mid;
-            if (token.Location < coord)
-                beg = mid + 1;
-            else
-                end = mid;
-        }
-        return -1;
+        return BinSearch.IndexOf(f_Tokens, coord, t => t.Location);
     }
 
     /// <summary>Attempts to move to the next token</summary>

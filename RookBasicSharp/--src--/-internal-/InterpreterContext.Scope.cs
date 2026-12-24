@@ -23,6 +23,7 @@ internal partial class InterpreterContext
         public IReadOnlyList<ValueRef> Output { get; } = output;
         public QuickStack<LineColumnCoord> SubStack { get; } = new();
         public QuickStack<LoopItem> LoopStack { get; } = new();
+        public DataReader DataReader { get; } = new(def.DataEntries);
 
         #endregion
 

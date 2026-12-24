@@ -78,6 +78,10 @@ internal partial class InterpreterContext
                     from kvp in src.VisibleConstants
                     select new Constant(kvp.Key, kvp.Value.Value)];
                 VisibleConstants = visibleConstants.AsReadOnly();
+                // DataEntries
+                DataEntries = [..
+                    from kvp in src.DataEntries
+                    select new DataEntry(kvp.Key, kvp.Value)];
             }
             catch when (src is null)
             { throw new ArgumentNullException(nameof(src)); }
@@ -108,6 +112,7 @@ internal partial class InterpreterContext
         public ImmutableHashSet<string> VisibleVariables { get; }
         public IROCallableCollection VisibleCallables => f_VisibleCallables;
         public IROConstantCollection VisibleConstants { get; }
+        public ImmutableArray<DataEntry> DataEntries { get; }
 
         #endregion
 
@@ -216,6 +221,10 @@ internal partial class InterpreterContext
                 output.WriteLine($"{indent}Visible Callables:");
                 foreach (var callable in scopeDef.VisibleCallables.Select(c => c.Header).Order())
                     output.WriteLine($"{indent2}{callable}");
+                // Data entries
+                output.WriteLine($"{indent}Data:");
+                foreach (var dataEntry in scopeDef.DataEntries)
+                    output.WriteLine($"{indent2}{dataEntry.Location} {dataEntry.Value}");
                 // Blocks
                 if (scopeDef.Blocks.Count > 0)
                 {

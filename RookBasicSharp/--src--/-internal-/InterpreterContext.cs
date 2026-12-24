@@ -742,8 +742,8 @@ internal partial class InterpreterContext
             };
             f_Lexer.Next();
             var indexes = f_ExprEvaluator.Arguments(close);
-            // Is this an equals sign?
-            if (f_Lexer.Current.Type == TokenType.Equal)
+            // Is this another bracket?
+            if (f_Lexer.Current.Type != TokenType.LParen && f_Lexer.Current.Type != TokenType.LSqu)
                 return array.Index(indexes);
             // No!
             array = array.GetIndex(indexes);
@@ -768,6 +768,15 @@ internal partial class InterpreterContext
         { TokenType.Const, new(
             MM_Parse_Const, 
             ctx => ctx.MM_Exec_Const()) },
+        { TokenType.Data, new(
+            MM_Parse_Data, 
+            ctx => ctx.MM_Exec_Data()) },
+        { TokenType.Restore, new(
+            MM_Parse_Restore, 
+            ctx => ctx.MM_Exec_Restore()) },
+        { TokenType.Read, new(
+            MM_Parse_Read, 
+            ctx => ctx.MM_Exec_Read()) },
         { TokenType.End, new(
             MM_Parse_End, 
             ctx => ctx.MM_Exec_End()) },
@@ -1065,6 +1074,103 @@ internal partial class InterpreterContext
     private void MM_Exec_Const()
     {
         f_Lexer.Goto(f_Stack!.Current!.Def.Redirects[f_Lexer.PeekPrev().Location]);
+    }
+
+    #endregion
+
+    #region Data
+
+    /// <remarks>Assume<br/>- <paramref name="context"/> is not null</remarks>
+    private static void MM_Parse_Data(ParseContext context)
+    {
+        var reFrom = context.Lexer.PeekPrev().Location;
+        // Values
+        while (!context.Lexer.Current.IsEOLOrColon()) // Trailing commas allowed
+        {
+            // Get data
+            var dataLocation = context.Lexer.Current.Location;
+            var dataValue = context.ExprEval.Expression();
+            context.Stack!.Current!.DataEntries.Add(dataLocation, dataValue);
+            // Is this the end?
+            if (context.Lexer.Current.IsEOLOrColon())
+                break;
+            // No! Make sure this is a comma
+            BasicException.Match(context.Lexer, TokenType.Comma);
+            context.Lexer.Next();
+        }
+        // Add to redirects
+        context.Stack.Current!.ConstantRedirects.Add(reFrom, context.Lexer.Current.Location);
+    }
+
+    private void MM_Exec_Data()
+    {
+        f_Lexer.Goto(f_Stack!.Current!.Def.Redirects[f_Lexer.PeekPrev().Location]);
+    }
+
+    #endregion
+
+    #region Restore
+
+    /// <remarks>Assume<br/>- <paramref name="context"/> is not null</remarks>
+    private static void MM_Parse_Restore(ParseContext context)
+    {
+        BasicException.Match(context.Lexer, TokenType.Identifier);
+        context.Lexer.Next();
+    }
+
+    private void MM_Exec_Restore()
+    {
+        BasicException.Match(f_Lexer, TokenType.Identifier);
+        var scope = f_Stack.Current!;
+        // Locate label
+        var name = f_Lexer.Current;
+        if (!scope.Def.Labels.TryGet(name.Operand, out var label))
+            throw new BasicException($"No label named {name.Operand}.", name.Location);
+        f_Lexer.Next();
+        // Restore data to label
+        scope.DataReader.Restore(label.Dest);
+    }
+
+    #endregion
+
+    #region Read
+
+    /// <remarks>Assume<br/>- <paramref name="context"/> is not null</remarks>
+    private static void MM_Parse_Read(ParseContext context)
+    {
+        if (!context.Lexer.Current.IsEOLOrColon())
+        {
+            while (true)
+            {
+                MM_ParsePointer(context);
+                // Is this the end?
+                if (context.Lexer.Current.IsEOLOrColon())
+                    break;
+                // No! Make sure this is a comma
+                BasicException.Match(context.Lexer, TokenType.Comma);
+                context.Lexer.Next();
+            }
+        }
+    }
+
+    private void MM_Exec_Read()
+    {
+        var prev = f_Lexer.PeekPrev();
+        if (!f_Lexer.Current.IsEOLOrColon())
+        {
+            while (true)
+            {
+                var valueRef = MM_ExecPointer();
+                valueRef.Value = BasicException.Call(prev, 
+                    () => f_Stack.Current!.DataReader.Read());
+                // Is this the end?
+                if (f_Lexer.Current.IsEOLOrColon())
+                    break;
+                // No! Make sure this is a comma
+                BasicException.Match(f_Lexer, TokenType.Comma);
+                f_Lexer.Next();
+            }
+        }
     }
 
     #endregion
