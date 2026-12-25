@@ -14,7 +14,9 @@ internal partial class InterpreterContext
         #region init
         
         /// <summary>Initializer for <see cref="ScopeDef"/></summary>
+        /// <param name="context">Interpreter context</param>
         /// <param name="src">Source</param>
+        /// <param name="callables">Commands/functions</param>
         /// <exception cref="ArgumentNullException">
         ///     <paramref name="context"/> is null
         ///     <br/>or<br/>

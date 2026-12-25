@@ -1,18 +1,10 @@
 namespace RookBasicSharp;
 
 /// <summary>Represents a variable</summary>
-public readonly struct Variable
+/// <param name="name">Variable name</param>
+/// <param name="value">Reference to variable value</param>
+public readonly struct Variable(string name, Value value = default)
 {
-    #region init
-
-    public Variable(string name, Value value = default)
-    {
-        f_Name = name;
-        f_ValueRef = new() { Value = value, };
-    }
-
-    #endregion
-
     #region const
 
     private const string EmptyName = "";
@@ -22,8 +14,8 @@ public readonly struct Variable
 
     #region fields
 
-    private readonly string? f_Name;
-    private readonly ValueRef? f_ValueRef;
+    private readonly string? f_Name = name;
+    private readonly ValueRef? f_ValueRef = new() { Value = value, };
 
     #endregion
 

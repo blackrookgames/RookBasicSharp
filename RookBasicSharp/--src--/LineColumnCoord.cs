@@ -26,16 +26,45 @@ public struct LineColumnCoord(int line, int column) : IEquatable<LineColumnCoord
 
     #region operators
 
+    /// <summary>Equal-to operator</summary>
+    /// <param name="a">Value A</param>
+    /// <param name="b">Value B</param>
+    /// <returns>Result</returns>
     public static bool operator ==(LineColumnCoord a, LineColumnCoord b) =>
         a.MM_Equals(b);
+        
+    /// <summary>Not-equal-to operator</summary>
+    /// <param name="a">Value A</param>
+    /// <param name="b">Value B</param>
+    /// <returns>Result</returns>
     public static bool operator !=(LineColumnCoord a, LineColumnCoord b) =>
         !a.MM_Equals(b);
+        
+    /// <summary>Less-than operator</summary>
+    /// <param name="a">Value A</param>
+    /// <param name="b">Value B</param>
+    /// <returns>Result</returns>
     public static bool operator <(LineColumnCoord a, LineColumnCoord b) =>
         a.CompareTo(b) < 0;
+        
+    /// <summary>Greater-than operator</summary>
+    /// <param name="a">Value A</param>
+    /// <param name="b">Value B</param>
+    /// <returns>Result</returns>
     public static bool operator >(LineColumnCoord a, LineColumnCoord b) =>
         a.CompareTo(b) > 0;
+
+    /// <summary>Less-than-or-equal-to operator</summary>
+    /// <param name="a">Value A</param>
+    /// <param name="b">Value B</param>
+    /// <returns>Result</returns>
     public static bool operator <=(LineColumnCoord a, LineColumnCoord b) =>
         a.CompareTo(b) <= 0;
+
+    /// <summary>Greater-than-or-equal-to operator</summary>
+    /// <param name="a">Value A</param>
+    /// <param name="b">Value B</param>
+    /// <returns>Result</returns>
     public static bool operator >=(LineColumnCoord a, LineColumnCoord b) =>
         a.CompareTo(b) >= 0;
 

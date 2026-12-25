@@ -435,7 +435,6 @@ internal partial class InterpreterContext
     /// <remarks>
     ///     Assume
     ///     <br/>- <paramref name="lexer"/> is not null
-    ///     <br/>- <paramref name="global"/> is not null
     ///     <br/>- <paramref name="interpreter"/> is not null
     /// </remarks>
     private static ScopeDef2Src MM_Parse(Lexer lexer, Interpreter interpreter)
@@ -1682,6 +1681,7 @@ internal partial class InterpreterContext
     /// <summary>Executes the specified BASIC code</summary>
     /// <param name="interpreter">BASIC interpreter</param>
     /// <param name="code">Code to execute</param>
+    /// <param name="stackSize">Stack size</param>
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="interpreter"/> is null
     ///     <br/>or<br/>

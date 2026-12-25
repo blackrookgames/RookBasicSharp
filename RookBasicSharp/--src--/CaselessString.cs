@@ -76,45 +76,134 @@ public class CaselessString : IReadOnlyList<char>,
 
     #region operators
 
+    /// <summary>Equal-to operator</summary>
+    /// <param name="a">Value A</param>
+    /// <param name="b">Value B</param>
+    /// <returns>Result</returns>
     public static bool operator ==(CaselessString? a, CaselessString? b) =>
         MM_Equal(a?.f_Src, b?.f_Src);
+        
+    /// <summary>Not-equal-to operator</summary>
+    /// <param name="a">Value A</param>
+    /// <param name="b">Value B</param>
+    /// <returns>Result</returns>
     public static bool operator !=(CaselessString? a, CaselessString? b) =>
         !MM_Equal(a?.f_Src, b?.f_Src);
+        
+    /// <summary>Less-than operator</summary>
+    /// <param name="a">Value A</param>
+    /// <param name="b">Value B</param>
+    /// <returns>Result</returns>
     public static bool operator <(CaselessString? a, CaselessString? b) =>
         MM_LessThan(a?.f_Src, b?.f_Src);
+        
+    /// <summary>Greater-than operator</summary>
+    /// <param name="a">Value A</param>
+    /// <param name="b">Value B</param>
+    /// <returns>Result</returns>
     public static bool operator >(CaselessString? a, CaselessString? b) =>
         MM_GreaterThan(a?.f_Src, b?.f_Src);
+
+    /// <summary>Less-than-or-equal-to operator</summary>
+    /// <param name="a">Value A</param>
+    /// <param name="b">Value B</param>
+    /// <returns>Result</returns>
     public static bool operator <=(CaselessString? a, CaselessString? b) =>
         MM_LessEqual(a?.f_Src, b?.f_Src);
+
+    /// <summary>Greater-than-or-equal-to operator</summary>
+    /// <param name="a">Value A</param>
+    /// <param name="b">Value B</param>
+    /// <returns>Result</returns>
     public static bool operator >=(CaselessString? a, CaselessString? b) =>
         MM_GreaterEqual(a?.f_Src, b?.f_Src);
 
+    /// <summary>Equal-to operator</summary>
+    /// <param name="a">Value A</param>
+    /// <param name="b">Value B</param>
+    /// <returns>Result</returns>
     public static bool operator ==(CaselessString? a, string? b) =>
         MM_Equal(a?.f_Src, b);
+        
+    /// <summary>Not-equal-to operator</summary>
+    /// <param name="a">Value A</param>
+    /// <param name="b">Value B</param>
+    /// <returns>Result</returns>
     public static bool operator !=(CaselessString? a, string? b) =>
         !MM_Equal(a?.f_Src, b);
+        
+    /// <summary>Less-than operator</summary>
+    /// <param name="a">Value A</param>
+    /// <param name="b">Value B</param>
+    /// <returns>Result</returns>
     public static bool operator <(CaselessString? a, string? b) =>
         MM_LessThan(a?.f_Src, b);
+        
+    /// <summary>Greater-than operator</summary>
+    /// <param name="a">Value A</param>
+    /// <param name="b">Value B</param>
+    /// <returns>Result</returns>
     public static bool operator >(CaselessString? a, string? b) =>
         MM_GreaterThan(a?.f_Src, b);
+
+    /// <summary>Less-than-or-equal-to operator</summary>
+    /// <param name="a">Value A</param>
+    /// <param name="b">Value B</param>
+    /// <returns>Result</returns>
     public static bool operator <=(CaselessString? a, string? b) =>
         MM_LessEqual(a?.f_Src, b);
+
+    /// <summary>Greater-than-or-equal-to operator</summary>
+    /// <param name="a">Value A</param>
+    /// <param name="b">Value B</param>
+    /// <returns>Result</returns>
     public static bool operator >=(CaselessString? a, string? b) =>
         MM_GreaterEqual(a?.f_Src, b);
 
+    /// <summary>Equal-to operator</summary>
+    /// <param name="a">Value A</param>
+    /// <param name="b">Value B</param>
+    /// <returns>Result</returns>
     public static bool operator ==(string? a, CaselessString? b) =>
         MM_Equal(a, b?.f_Src);
+        
+    /// <summary>Not-equal-to operator</summary>
+    /// <param name="a">Value A</param>
+    /// <param name="b">Value B</param>
+    /// <returns>Result</returns>
     public static bool operator !=(string? a, CaselessString? b) =>
         !MM_Equal(a, b?.f_Src);
+        
+    /// <summary>Less-than operator</summary>
+    /// <param name="a">Value A</param>
+    /// <param name="b">Value B</param>
+    /// <returns>Result</returns>
     public static bool operator <(string? a, CaselessString? b) =>
         MM_LessThan(a, b?.f_Src);
+        
+    /// <summary>Greater-than operator</summary>
+    /// <param name="a">Value A</param>
+    /// <param name="b">Value B</param>
+    /// <returns>Result</returns>
     public static bool operator >(string? a, CaselessString? b) =>
         MM_GreaterThan(a, b?.f_Src);
+
+    /// <summary>Less-than-or-equal-to operator</summary>
+    /// <param name="a">Value A</param>
+    /// <param name="b">Value B</param>
+    /// <returns>Result</returns>
     public static bool operator <=(string? a, CaselessString? b) =>
         MM_LessEqual(a, b?.f_Src);
+
+    /// <summary>Greater-than-or-equal-to operator</summary>
+    /// <param name="a">Value A</param>
+    /// <param name="b">Value B</param>
+    /// <returns>Result</returns>
     public static bool operator >=(string? a, CaselessString? b) =>
         MM_GreaterEqual(a, b?.f_Src);
 
+    /// <summary>Converter to <see cref="CaselessString"/></summary>
+    /// <param name="src">Source</param>
     public static implicit operator CaselessString(string src) => new(src);
 
     #endregion

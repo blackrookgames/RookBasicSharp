@@ -393,6 +393,8 @@ public class Lexer : IReadOnlyList<Token>
         return false;
     }
 
+    /// <param name="s">String</param>
+    /// <param name="beg">Beginning index</param>
     /// <param name="end">Ending index of extraction (or index of extraction failure)</param>
     /// <param name="result">Extracted string (or error message if extraction failed)</param>
     /// <remarks>

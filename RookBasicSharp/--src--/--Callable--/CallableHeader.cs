@@ -134,16 +134,45 @@ public readonly struct CallableHeader :
 
     #region operators
 
+    /// <summary>Equal-to operator</summary>
+    /// <param name="a">Value A</param>
+    /// <param name="b">Value B</param>
+    /// <returns>Result</returns>
     public static bool operator ==(CallableHeader a, CallableHeader b) =>
         a.MM_Equals(b);
+        
+    /// <summary>Not-equal-to operator</summary>
+    /// <param name="a">Value A</param>
+    /// <param name="b">Value B</param>
+    /// <returns>Result</returns>
     public static bool operator !=(CallableHeader a, CallableHeader b) =>
         !a.MM_Equals(b);
+        
+    /// <summary>Less-than operator</summary>
+    /// <param name="a">Value A</param>
+    /// <param name="b">Value B</param>
+    /// <returns>Result</returns>
     public static bool operator <(CallableHeader a, CallableHeader b) =>
         a.MM_CompareTo(b) < 0;
+        
+    /// <summary>Greater-than operator</summary>
+    /// <param name="a">Value A</param>
+    /// <param name="b">Value B</param>
+    /// <returns>Result</returns>
     public static bool operator >(CallableHeader a, CallableHeader b) =>
         a.MM_CompareTo(b) > 0;
+
+    /// <summary>Less-than-or-equal-to operator</summary>
+    /// <param name="a">Value A</param>
+    /// <param name="b">Value B</param>
+    /// <returns>Result</returns>
     public static bool operator <=(CallableHeader a, CallableHeader b) =>
         a.MM_CompareTo(b) <= 0;
+
+    /// <summary>Greater-than-or-equal-to operator</summary>
+    /// <param name="a">Value A</param>
+    /// <param name="b">Value B</param>
+    /// <returns>Result</returns>
     public static bool operator >=(CallableHeader a, CallableHeader b) =>
         a.MM_CompareTo(b) >= 0;
 

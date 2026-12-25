@@ -23,6 +23,8 @@ internal class BuiltInAttribute : Attribute
 
     /// <summary>Initializer for <see cref="BuiltInAttribute"/></summary>
     /// <param name="name">Command/function name</param>
+    /// <param name="inputCount">Number of input arguments</param>
+    /// <param name="outputCount">Number of output arguments</param>
     /// <exception cref="ArgumentNullException">
     ///     <paramref name="name"/> is null
     /// </exception>
