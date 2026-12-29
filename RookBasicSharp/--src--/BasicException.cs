@@ -100,9 +100,15 @@ public partial class BasicException : Exception
     {
         ArgumentNullException.ThrowIfNull(action);
         try
-        { action(); }
-        catch (BasicException e) when (e.Line <= 0)
-        { throw new BasicException(e.BaseMessage, token.Location); }
+        { 
+            action();
+        }
+        catch (Exception e)
+        {
+            if (!e.TryFind<BasicException>(out var basicException)) throw;
+            if (basicException.Line > 0) throw;
+            throw new BasicException(basicException.BaseMessage, token.Location);
+        }
     }
 
     /// <summary>Calls a function</summary>
@@ -119,9 +125,15 @@ public partial class BasicException : Exception
     {
         ArgumentNullException.ThrowIfNull(func);
         try
-        { return func(); }
-        catch (BasicException e) when (e.Line <= 0)
-        { throw new BasicException(e.BaseMessage, token.Location); }
+        {
+            return func();
+        }
+        catch (Exception e)
+        {
+            if (!e.TryFind<BasicException>(out var basicException)) throw;
+            if (basicException.Line > 0) throw;
+            throw new BasicException(basicException.BaseMessage, token.Location);
+        }
     }
 
     #endregion
